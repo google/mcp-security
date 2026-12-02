@@ -614,7 +614,12 @@ def open_private(path: Path):
 
 
 async def serve(
-    config: Config, map_path: Path, log_path: Path, use_gti: bool, run_id: str
+    config: Config,
+    map_path: Path,
+    log_path: Path,
+    use_gti: bool,
+    run_id: str,
+    demo: bool = False,
 ) -> None:
     log_file = open_private(log_path)
     logging.basicConfig(
@@ -624,13 +629,18 @@ async def serve(
     )
     redactor = Redactor(TokenMap(run_id=run_id), secrets=config.tenant_labels)
     async with contextlib.AsyncExitStack() as stack:
-        upstreams = [
-            await connect_chronicle(
-                stack, config, GoogleAuthTransport.from_adc(config.project_id)
-            )
-        ]
-        if use_gti:
-            upstreams.append(await connect_gti(stack, config, log_file))
+        if demo:
+            from . import demo as demo_upstreams
+
+            upstreams = await demo_upstreams.connect(stack, use_gti)
+        else:
+            upstreams = [
+                await connect_chronicle(
+                    stack, config, GoogleAuthTransport.from_adc(config.project_id)
+                )
+            ]
+            if use_gti:
+                upstreams.append(await connect_gti(stack, config, log_file))
         gateway = Gateway(upstreams, redactor, map_path=map_path)
         await gateway.load_tools()
         server = build_server(gateway)
@@ -721,8 +731,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--check", action="store_true", help="Check the setup and exit."
     )
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Serve synthetic Chronicle and GTI data; needs no credentials.",
+    )
     args = parser.parse_args(argv)
-    config = Config.from_env(dict(os.environ))
+    if args.demo:
+        from .demo import CONFIG as config
+    else:
+        config = Config.from_env(dict(os.environ))
     use_gti = not args.no_gti
 
     # stdout carries the MCP protocol, so messages for people go to stderr.
@@ -739,7 +757,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if args.map is None:
             parser.error("--map is required unless --check is given")
-        problems = config.problems(use_gti) + map_problems(args.map)
+        problems = map_problems(args.map)
+        if not args.demo:
+            problems = config.problems(use_gti) + problems
         if not problems:
             asyncio.run(
                 serve(
@@ -748,6 +768,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.log or args.map.with_name("gateway.log"),
                     use_gti,
                     args.run_id,
+                    demo=args.demo,
                 )
             )
             return EXIT_OK

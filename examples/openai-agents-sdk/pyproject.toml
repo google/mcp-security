@@ -11,6 +11,7 @@ dependencies = [
     "google-auth[requests]>=2.0",
     "httpx>=0.27",
     "mcp>=1.30.0,<2.0",
+    "openai-agents>=0.24.0,<0.25",
 ]
 
 [project.optional-dependencies]
@@ -18,9 +19,10 @@ test = ["pytest", "pytest-asyncio"]
 
 [project.scripts]
 redacting-gateway = "redacting_gateway.gateway:main"
+investigate-alert = "secops_investigator.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["redacting_gateway*"]
+include = ["redacting_gateway*", "secops_investigator*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
