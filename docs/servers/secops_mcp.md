@@ -85,10 +85,9 @@ $Env:CHRONICLE_REGION = "us"
 # $Env:SECOPS_SA_PATH = "C:\path\to\service-account-key.json"
 ```
 
-The `CHRONICLE_REGION` can be one of:
-- `us` - United States (default)
-- `eu` - Europe
-- `asia` - Asia-Pacific
+`CHRONICLE_REGION` accepts a multi-region such as `us`, `eu`, or `europe`, or a regional Chronicle endpoint such as `asia-southeast1`, `europe-west2`, or `australia-southeast1`. When unset, it defaults to `us` and allows per-call `region` selection.
+
+When `CHRONICLE_PROJECT_ID`, `CHRONICLE_CUSTOMER_ID`, or `CHRONICLE_REGION` is set in the server environment, that parameter is pinned to the configured value by default. Set `CHRONICLE_ALLOW_TENANT_OVERRIDE=true` if you want configured environment defaults while still allowing per-call tenant or region overrides.
 
 For more detailed instructions on setting up environment variables, refer to the [usage guide](../usage_guide.md#setting-up-environment-variables).
 
@@ -130,9 +129,9 @@ The service account must have the appropriate Chronicle permissions
 The server will automatically detect and use the service account for 
 all API calls.
 
-### Parameter-Based Authentication
+### Parameter-Based Tenant Selection
 
-Each tool accepts optional parameters for authentication, allowing dynamic configuration:
+Each tool accepts optional `project_id`, `customer_id`, and `region` parameters. Dynamic per-call tenant selection works when the corresponding `CHRONICLE_PROJECT_ID`, `CHRONICLE_CUSTOMER_ID`, or `CHRONICLE_REGION` environment variable is left unset, or when `CHRONICLE_ALLOW_TENANT_OVERRIDE=true` is explicitly configured on the server:
 
 ```
 search_security_events(

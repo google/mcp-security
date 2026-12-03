@@ -19,6 +19,7 @@ import logging
 from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_log_type, _validate_resource_id
 
 
 # Configure logging
@@ -113,6 +114,7 @@ async def create_parser(
         - Create detection rules that leverage the parsed UDM fields.
     """
     try:
+        _validate_log_type(log_type)
         logger.info(f"Creating parser for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -200,6 +202,8 @@ async def get_parser(
         - Activate or deactivate the parser based on your requirements.
     """
     try:
+        _validate_log_type(log_type)
+        _validate_resource_id(parser_id, "parser_id")
         logger.info(f"Getting parser {parser_id} for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -312,6 +316,7 @@ async def list_parsers(
         - Use `activate_parser` / `deactivate_parser` to manage parser lifecycle.
     """
     try:
+        _validate_log_type(log_type, allow_wildcard=True)
         logger.info(f"Listing parsers for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -401,6 +406,8 @@ async def activate_parser(
         - Set up monitoring for the log type to ensure continued parsing success.
     """
     try:
+        _validate_log_type(log_type)
+        _validate_resource_id(parser_id, "parser_id")
         logger.info(f"Activating parser {parser_id} for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -484,6 +491,8 @@ async def deactivate_parser(
         - Document the reason for deactivation for operational tracking.
     """
     try:
+        _validate_log_type(log_type)
+        _validate_resource_id(parser_id, "parser_id")
         logger.info(f"Deactivating parser {parser_id} for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -612,6 +621,7 @@ async def run_parser_against_sample_logs(
         - Ingest real logs using `ingest_raw_log` and verify parsing works in production.
     """
     try:
+        _validate_log_type(log_type)
         logger.info(
             f"Running parser test for log type: {log_type} with {len(sample_logs)} sample logs"
         )

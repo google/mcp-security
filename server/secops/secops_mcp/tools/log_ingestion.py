@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_log_type, _validate_resource_id
 
 
 # Configure logging
@@ -102,6 +103,9 @@ async def ingest_raw_log(
         - Use entity lookup tools to analyze indicators found in the ingested data.
     """
     try:
+        _validate_log_type(log_type)
+        if forwarder_id is not None and forwarder_id != '':
+            _validate_resource_id(forwarder_id, 'forwarder_id')
         logger.info(f'Ingesting raw log of type: {log_type}')
 
         

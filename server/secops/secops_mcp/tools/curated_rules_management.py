@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_resource_id
 
 
 logger = logging.getLogger("secops-mcp")
@@ -156,6 +157,7 @@ async def get_curated_rule(
         - Configure alerting settings for the rule.
     """
     try:
+        _validate_resource_id(rule_id, "rule_id")
         logger.info(f"Retrieving curated rule: {rule_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -311,15 +313,29 @@ async def search_curated_detections(
         - Investigate related UDM events using `search_udm`.
     """
     try:
+        _validate_resource_id(rule_id, "rule_id")
         logger.info(
             f"Searching curated detections for rule {rule_id} "
             f"from {start_time} to {end_time}"
         )
 
-        chronicle = get_chronicle_client(project_id, customer_id, region)
+        try:
+            start_dt = datetime.fromisoformat(
+                start_time.replace("Z", "+00:00")
+            )
+            end_dt = datetime.fromisoformat(end_time.replace("Z", "+00:00"))
+        except ValueError as ve:
+            logger.error(
+                f"Invalid time format for curated detections search: "
+                f"{str(ve)}",
+                exc_info=True,
+            )
+            return {
+                "error": f"Invalid time format: {str(ve)}",
+                "curatedDetections": [],
+            }
 
-        start_dt = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
-        end_dt = datetime.fromisoformat(end_time.replace("Z", "+00:00"))
+        chronicle = get_chronicle_client(project_id, customer_id, region)
 
         result = chronicle.search_curated_detections(
             rule_id=rule_id,
@@ -336,15 +352,6 @@ async def search_curated_detections(
 
         return result
 
-    except ValueError as ve:
-        logger.error(
-            f"Invalid time format for curated detections search: " f"{str(ve)}",
-            exc_info=True,
-        )
-        return {
-            "error": f"Invalid time format: {str(ve)}",
-            "curatedDetections": [],
-        }
     except Exception as e:
         logger.error(
             f"Error searching curated detections for rule {rule_id}: "
@@ -497,6 +504,7 @@ async def get_curated_rule_set(
         - Configure alerting settings for the rule set.
     """
     try:
+        _validate_resource_id(rule_set_id, "rule_set_id")
         logger.info(f"Retrieving curated rule set: {rule_set_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -673,13 +681,13 @@ async def update_curated_rule_set_deployment(
         - Adjust settings based on alert volume and accuracy.
     """
     try:
+        _validate_resource_id(category_id, "category_id")
+        _validate_resource_id(rule_set_id, "rule_set_id")
         logger.info(
             f"Updating curated rule set deployment: {rule_set_id} "
             f"(enabled={enabled}, precision={precision}, "
             f"alerting={alerting})"
         )
-
-        chronicle = get_chronicle_client(project_id, customer_id, region)
 
         valid_precision_values = ["broad", "precise"]
         if precision not in valid_precision_values:
@@ -689,6 +697,8 @@ async def update_curated_rule_set_deployment(
             )
             logger.error(error_msg)
             return {"error": error_msg}
+
+        chronicle = get_chronicle_client(project_id, customer_id, region)
 
         deployment_config = {
             "category_id": category_id,

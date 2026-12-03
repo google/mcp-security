@@ -17,6 +17,7 @@ import logging
 from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _normalize_and_validate_resource_id
 
 
 # Configure logging
@@ -151,6 +152,9 @@ async def get_feed(
         - Search for recent events from this feed using security events search
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Getting details for feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -303,6 +307,9 @@ async def update_feed(
         - Monitor the feed for any issues after the update
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Updating feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -363,6 +370,9 @@ async def enable_feed(
         - Monitor the feed for any issues after enabling
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Enabling feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -428,6 +438,9 @@ async def disable_feed(
         - Document the reason for disabling in your security operations runbook
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Disabling feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -493,6 +506,9 @@ async def delete_feed(
         - Consider archiving historical data if needed
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Deleting feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -555,6 +571,9 @@ async def generate_feed_secret(
         - Set a reminder for next credential rotation
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Generating secret for feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 

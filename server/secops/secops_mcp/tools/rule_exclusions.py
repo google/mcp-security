@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _normalize_and_validate_resource_id
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -194,6 +195,11 @@ async def get_rule_exclusion(
         - Export exclusion data for documentation or analysis.
     """
     try:
+        exclusion_id = _normalize_and_validate_resource_id(
+            exclusion_id,
+            collection="findingsRefinements",
+            field_name="exclusion_id",
+        )
         logger.info(f"Getting rule exclusion details: {exclusion_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -393,6 +399,11 @@ async def patch_rule_exclusion(
         - Test exclusion effectiveness with sample events.
     """
     try:
+        exclusion_id = _normalize_and_validate_resource_id(
+            exclusion_id,
+            collection="findingsRefinements",
+            field_name="exclusion_id",
+        )
         logger.info(f"Patching rule exclusion: {exclusion_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -507,6 +518,11 @@ async def update_rule_exclusion_deployment(
         - Review rule detections to ensure proper filtering.
     """
     try:
+        exclusion_id = _normalize_and_validate_resource_id(
+            exclusion_id,
+            collection="findingsRefinements",
+            field_name="exclusion_id",
+        )
         logger.info(
             f"Updating rule exclusion deployment: {exclusion_id} "
             f"(enabled={enabled}, archived={archived})"
@@ -618,6 +634,11 @@ async def compute_rule_exclusion_activity(
         - Generate reports on false positive reduction.
     """
     try:
+        exclusion_id = _normalize_and_validate_resource_id(
+            exclusion_id,
+            collection="findingsRefinements",
+            field_name="exclusion_id",
+        )
         logger.info(
             f"Computing rule exclusion activity for {exclusion_id} from "
             f"{start_time} to {end_time}"
