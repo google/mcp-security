@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the Office365CloudAppSecurity integration.
 
     @mcp.tool()
-    async def office365_cloud_app_security_get_user_related_activities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], time_frame: Annotated[str, Field(..., description="Specify the value to fetch the number of activities that occurred according to the specified value of hours ago")], activity_display_limit: Annotated[str, Field(default=None, description="Limit on the number of activities to display")], product_name: Annotated[str, Field(default=None, description="Product list where the user can select an app connected to cloudapp security to enable them to get user related activities of a specific selected app. The product name is to be converted/mapped to the product code in the action filters Eg. if  Office 365 is selected should be converted to 11161")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_get_user_related_activities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], time_frame: Annotated[str, Field(..., description="Specify the value to fetch the number of activities that occurred according to the specified value of hours ago")], activity_display_limit: Annotated[OptionalStr, Field(default=None, description="Limit on the number of activities to display")], product_name: Annotated[OptionalStr, Field(default=None, description="Product list where the user can select an app connected to cloudapp security to enable them to get user related activities of a specific selected app. The product name is to be converted/mapped to the product code in the action filters Eg. if  Office 365 is selected should be converted to 11161")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """The action is used to view activities related to a user. The username of the user is used in this action.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -97,22 +101,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Get User related activities for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Get User related activities for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_create_ip_address_range(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], name: Annotated[str, Field(..., description="Specify the name for the IP address range.")], category: Annotated[List[str], Field(..., description="Specify the category for the IP address range.")], subnets: Annotated[str, Field(..., description="Specify a comma-separated list of subnets for the IP address range.")], organization: Annotated[str, Field(default=None, description="Specify the organization for the IP address range.")], tags: Annotated[str, Field(default=None, description="Specify a comma-separated list of tags for the IP address range.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_create_ip_address_range(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], name: Annotated[str, Field(..., description="Specify the name for the IP address range.")], category: Annotated[list[str], Field(..., description="Specify the category for the IP address range.")], subnets: Annotated[str, Field(..., description="Specify a comma-separated list of subnets for the IP address range.")], organization: Annotated[OptionalStr, Field(default=None, description="Specify the organization for the IP address range.")], tags: Annotated[OptionalStr, Field(default=None, description="Specify a comma-separated list of tags for the IP address range.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create IP address range in Microsoft Cloud App Security.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -138,7 +142,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -178,22 +182,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Create IP Address Range for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Create IP Address Range for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_close_alert(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_id: Annotated[str, Field(..., description="Specify the ID of the alert that needs to be closed and marked as benign.")], state: Annotated[List[str], Field(..., description="Specify what should be the state of the alert.")], comment: Annotated[str, Field(default=None, description="Specify a comment about why the alerts are closed and marked as benign.")], reason: Annotated[List[str], Field(default=None, description="Specify a reason why the alert should be closed. Note: this parameter doesn't have an impact, if state is \"True Positive\".")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_close_alert(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_id: Annotated[str, Field(..., description="Specify the ID of the alert that needs to be closed and marked as benign.")], state: Annotated[list[str], Field(..., description="Specify what should be the state of the alert.")], comment: Annotated[OptionalStr, Field(default=None, description="Specify a comment about why the alerts are closed and marked as benign.")], reason: Annotated[list[str] | None, Field(default=None, description="Specify a reason why the alert should be closed. Note: this parameter doesn't have an impact, if state is \"True Positive\".")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Close alert in Microsoft Cloud App Security.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -219,7 +223,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -258,22 +262,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Close Alert for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Close Alert for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_remove_ip_from_ip_address_range(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], name: Annotated[str, Field(..., description="Specify the name for the IP address range that needs to be updated.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_remove_ip_from_ip_address_range(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], name: Annotated[str, Field(..., description="Specify the name for the IP address range that needs to be updated.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Remove IP address from IP address range in Microsoft Cloud App Security. Supported entities: IP address. Note: action can only remove exact matches. For example, action won't be able to remove 192.168.1.30, if in the range 192.168.1.1/24 was provided.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -299,7 +303,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -333,22 +337,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Remove IP From IP Address Range for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Remove IP From IP Address Range for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """The action is used to test connectivity.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -374,7 +378,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -407,22 +411,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Ping for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Ping for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_bulk_resolve_alert(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_id: Annotated[str, Field(..., description="Alert Unique Identifier. Can take multiple IDs which are comma separated")], comment: Annotated[str, Field(default=None, description="A comment to explain why alerts are resolved")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_bulk_resolve_alert(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_id: Annotated[str, Field(..., description="Alert Unique Identifier. Can take multiple IDs which are comma separated")], comment: Annotated[OptionalStr, Field(default=None, description="A comment to explain why alerts are resolved")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Deprecated. Please refer to action "Close Alert".
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -448,7 +452,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -484,22 +488,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Bulk Resolve Alert for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Bulk Resolve Alert for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_add_ip_to_ip_address_range(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], name: Annotated[str, Field(..., description="Specify the name for the IP address range that needs to be updated.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_add_ip_to_ip_address_range(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], name: Annotated[str, Field(..., description="Specify the name for the IP address range that needs to be updated.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Add IP address to IP address range in Microsoft Cloud App Security. Supported entities: IP address.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -525,7 +529,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -559,22 +563,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Add IP To IP Address Range for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Add IP To IP Address Range for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_get_ip_related_activities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], time_frame: Annotated[str, Field(..., description="Specify the value to fetch the number of activities that occurred according to the specified value of hours ago")], activity_display_limit: Annotated[str, Field(default=None, description="Limit on the number of activities to display")], product_name: Annotated[str, Field(default=None, description="Product list where the user can select an app connected to cloudapp security to enable them to get IP related activities of a specific selected app. The product name is to be converted/mapped to the product code in the action filters. Eg. if  Office 365 is selected should be converted to 11161")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_get_ip_related_activities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], time_frame: Annotated[str, Field(..., description="Specify the value to fetch the number of activities that occurred according to the specified value of hours ago")], activity_display_limit: Annotated[OptionalStr, Field(default=None, description="Limit on the number of activities to display")], product_name: Annotated[OptionalStr, Field(default=None, description="Product list where the user can select an app connected to cloudapp security to enable them to get IP related activities of a specific selected app. The product name is to be converted/mapped to the product code in the action filters. Eg. if  Office 365 is selected should be converted to 11161")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """The action is used to view activities related to an IP.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -600,7 +604,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -638,22 +642,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Get IP related activities for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Get IP related activities for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_enrich_entities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_enrich_entities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Enrich entities using information from Microsoft Cloud App Security. Supported entities: Username.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -679,7 +683,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -712,22 +716,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Enrich Entities for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Enrich Entities for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_list_files(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], filter_key: Annotated[List[str], Field(default=None, description="Specify the key that needs to be used to filter files. Possible values for \"File Type\": Other, Document, Spreadsheet, Presentation, Text, Image, Folder. Possible values for \"Share Status\": Public (Internet), Public, External, Internal, Private.")], filter_logic: Annotated[List[str], Field(default=None, description="Specify what filter logic should be applied. Filtering logic is working based on the value  provided in the \"Filter Key\" parameter. Note: only File Name and ID work with Contains logic.")], filter_value: Annotated[str, Field(default=None, description="Specify what value should be used in the filter. If \"Equal\" is selected, action will try to find the exact match among results and if \"Contains\" is selected, action will try to find results that contain that substring. If nothing is provided in this parameter, the filter will not be applied. Filtering logic is working based on the value  provided in the \"Filter Key\" parameter.")], max_records_to_return: Annotated[str, Field(default=None, description="Specify how many records to return. If nothing is provided, action will return 50 records. Note: for contains logic, action will only look at 1000 results for matching.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_list_files(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], filter_key: Annotated[list[str] | None, Field(default=None, description="Specify the key that needs to be used to filter files. Possible values for \"File Type\": Other, Document, Spreadsheet, Presentation, Text, Image, Folder. Possible values for \"Share Status\": Public (Internet), Public, External, Internal, Private.")], filter_logic: Annotated[list[str] | None, Field(default=None, description="Specify what filter logic should be applied. Filtering logic is working based on the value  provided in the \"Filter Key\" parameter. Note: only File Name and ID work with Contains logic.")], filter_value: Annotated[OptionalStr, Field(default=None, description="Specify what value should be used in the filter. If \"Equal\" is selected, action will try to find the exact match among results and if \"Contains\" is selected, action will try to find results that contain that substring. If nothing is provided in this parameter, the filter will not be applied. Filtering logic is working based on the value  provided in the \"Filter Key\" parameter.")], max_records_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many records to return. If nothing is provided, action will return 50 records. Note: for contains logic, action will only look at 1000 results for matching.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """List available files in Microsoft Cloud App Security.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -753,7 +757,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -794,22 +798,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_List Files for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_List Files for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def office365_cloud_app_security_dismiss_alert(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_id: Annotated[str, Field(..., description="Alert Unique Identifier. The parameter takes single alert Ids")], comment: Annotated[str, Field(default=None, description="A comment to explain why an alert is dismissed")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def office365_cloud_app_security_dismiss_alert(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_id: Annotated[str, Field(..., description="Alert Unique Identifier. The parameter takes single alert Ids")], comment: Annotated[OptionalStr, Field(default=None, description="A comment to explain why an alert is dismissed")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Deprecated. Please refer to action "Close Alert".
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -835,7 +839,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for Office365CloudAppSecurity: {e}")
+            logger.error("Error fetching instance for Office365CloudAppSecurity: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -871,8 +875,8 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action Office365CloudAppSecurity_Dismiss Alert for Office365CloudAppSecurity: {e}")
+                logger.error("Error executing action Office365CloudAppSecurity_Dismiss Alert for Office365CloudAppSecurity: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for Office365CloudAppSecurity")
+            logger.warning("Warning: No active integration instance found for Office365CloudAppSecurity")
             return {"Status": "Failed", "Message": "No active instance found."}

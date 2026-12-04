@@ -267,25 +267,24 @@ async def main() -> None:
   )
   args = parser.parse_args()
 
-  # Use defaults if not provided
-  if not args.project_id:
-    args.project_id = '725716774503'  # Default value
-    print(f'Using default project ID: {args.project_id}')
-
-  if not args.customer_id:
-    args.customer_id = 'c3c6260c1c9340dcbbb802603bbf9636'  # Default value
-    print(f'Using default customer ID: {args.customer_id}')
+  project_id = args.project_id.strip()
+  customer_id = args.customer_id.strip()
+  if not project_id or not customer_id:
+    parser.error(
+        'Set --project-id and --customer-id, or the CHRONICLE_PROJECT_ID and'
+        ' CHRONICLE_CUSTOMER_ID environment variables.'
+    )
 
   print(
-      f'Using Chronicle settings: project_id={args.project_id},'
-      f' customer_id={args.customer_id}, region={args.region}'
+      f'Using Chronicle settings: project_id={project_id},'
+      f' customer_id={customer_id}, region={args.region}'
   )
 
-  await security_examples(args.project_id, args.customer_id, args.region)
+  await security_examples(project_id, customer_id, args.region)
 
 
 # Import the functions after defining the example functions to avoid circular imports
-from secops_mcp import (
+from secops_mcp.tools import (
     search_security_events,
     get_security_alerts,
     lookup_entity,
