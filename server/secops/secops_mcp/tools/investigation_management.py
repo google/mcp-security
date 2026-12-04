@@ -14,10 +14,10 @@
 """Security Operations MCP tools for investigation management."""
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
-
+from secops_mcp.utils import _normalize_and_validate_resource_id
 
 logger = logging.getLogger("secops-mcp")
 
@@ -25,11 +25,11 @@ logger = logging.getLogger("secops-mcp")
 @server.tool()
 async def list_investigations(
     page_size: int = 50,
-    page_token: Optional[str] = None,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    page_token: str | None = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """List all investigations in Chronicle instance.
 
     Retrieves a paginated list of all investigations with their status,
@@ -97,10 +97,10 @@ async def list_investigations(
 @server.tool()
 async def get_investigation(
     investigation_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Retrieve specific investigation by ID.
 
     Gets detailed information for a specific investigation including status,
@@ -150,21 +150,26 @@ async def get_investigation(
                 )
             }
 
+        clean_investigation_id = _normalize_and_validate_resource_id(
+            investigation_id,
+            collection="investigations",
+            field_name="investigation_id",
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        logger.info("Retrieving investigation: %s...", investigation_id)
+        logger.info("Retrieving investigation: %s...", clean_investigation_id)
 
         investigation = chronicle.get_investigation(
-            investigation_id=investigation_id
+            investigation_id=clean_investigation_id
         )
 
         if not investigation:
             return {
-                "error": f"Investigation not found: {investigation_id}",
-                "investigation_id": investigation_id,
+                "error": f"Investigation not found: {clean_investigation_id}",
+                "investigation_id": clean_investigation_id,
             }
 
         logger.info(
-            "Successfully retrieved investigation: %s", investigation_id
+            "Successfully retrieved investigation: %s", clean_investigation_id
         )
         return investigation
 
@@ -182,10 +187,10 @@ async def get_investigation(
 @server.tool()
 async def trigger_investigation(
     alert_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Create new investigation for a specific alert.
 
     Triggers automated investigation analysis for a given alert. Returns
@@ -232,22 +237,25 @@ async def trigger_investigation(
                 "error": "alert_id parameter is required and cannot be empty"
             }
 
+        clean_alert_id = _normalize_and_validate_resource_id(
+            alert_id, collection="alerts", field_name="alert_id"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        logger.info("Triggering investigation for alert: %s...", alert_id)
+        logger.info("Triggering investigation for alert: %s...", clean_alert_id)
 
-        investigation = chronicle.trigger_investigation(alert_id=alert_id)
+        investigation = chronicle.trigger_investigation(alert_id=clean_alert_id)
 
         if not investigation:
             return {
                 "error": (
-                    f"Failed to trigger investigation for alert: {alert_id}"
+                    f"Failed to trigger investigation for alert: {clean_alert_id}"
                 ),
-                "alert_id": alert_id,
+                "alert_id": clean_alert_id,
             }
 
         result = {
             "message": "Successfully triggered investigation",
-            "alert_id": alert_id,
+            "alert_id": clean_alert_id,
             "investigation": {
                 "name": investigation.get("name"),
                 "display_name": investigation.get("displayName"),
@@ -258,7 +266,7 @@ async def trigger_investigation(
         }
 
         logger.info(
-            "Successfully triggered investigation for alert: %s", alert_id
+            "Successfully triggered investigation for alert: %s", clean_alert_id
         )
         return result
 
@@ -276,13 +284,13 @@ async def trigger_investigation(
 @server.tool()
 async def fetch_associated_investigations(
     detection_type: str,
-    alert_ids: Optional[List[str]] = None,
-    case_ids: Optional[List[str]] = None,
+    alert_ids: list[str] | None = None,
+    case_ids: list[str] | None = None,
     association_limit_per_detection: int = 5,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Retrieve investigations associated with alerts or cases.
 
     Fetches investigations linked to specific alerts or cases. Supports
@@ -369,10 +377,31 @@ async def fetch_associated_investigations(
                 )
             }
 
+        clean_alert_ids = (
+            [
+                _normalize_and_validate_resource_id(
+                    item, collection="alerts", field_name="alert_id"
+                )
+                for item in alert_ids
+            ]
+            if alert_ids
+            else None
+        )
+        clean_case_ids = (
+            [
+                _normalize_and_validate_resource_id(
+                    item, collection="cases", field_name="case_id"
+                )
+                for item in case_ids
+            ]
+            if case_ids
+            else None
+        )
+
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
         detection_label = "alert" if is_alert_type else "case"
-        ids = alert_ids if is_alert_type else case_ids
+        ids = clean_alert_ids if is_alert_type else clean_case_ids
         logger.info(
             "Fetching investigations for %s %s(s)...",
             len(ids),
@@ -381,8 +410,8 @@ async def fetch_associated_investigations(
 
         result = chronicle.fetch_associated_investigations(
             detection_type=detection_type,
-            alert_ids=alert_ids,
-            case_ids=case_ids,
+            alert_ids=clean_alert_ids,
+            case_ids=clean_case_ids,
             association_limit_per_detection=association_limit_per_detection,
         )
 
