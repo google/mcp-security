@@ -142,7 +142,6 @@ ENV/
 env.bak/
 venv.bak/
 .gemini
-extensions/google-secops/skills/setup-antigravity/.env
 
 # Spyder project settings
 .spyderproject
