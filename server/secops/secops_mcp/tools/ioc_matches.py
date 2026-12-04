@@ -22,7 +22,7 @@ from secops_mcp.server import get_chronicle_client, server
 # Configure logging
 logger = logging.getLogger('secops-mcp')
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_ioc_matches(
     project_id: str | None = None,
     customer_id: str | None = None,
