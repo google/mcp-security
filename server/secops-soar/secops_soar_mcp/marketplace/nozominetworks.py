@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the NozomiNetworks integration.
 
     @mcp.tool()
-    async def nozomi_networks_run_a_cli_command(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], cli_command: Annotated[str, Field(..., description="Specify a CLI Command to execute on Nozomi Networks device.  Note: Nozomi API doesnt provide a validation for executed CLI commands, its up to the User to make sure that the provided CLI command is correct.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def nozomi_networks_run_a_cli_command(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], cli_command: Annotated[str, Field(..., description="Specify a CLI Command to execute on Nozomi Networks device.  Note: Nozomi API doesnt provide a validation for executed CLI commands, its up to the User to make sure that the provided CLI command is correct.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Run a CLI command on Nozomi Networks device. Note: Nozomi API doesnt provide a validation for executed CLI commands, its up to the User to make sure that the provided CLI command is correct. Note2: Action is not working with Siemplify Entities.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for NozomiNetworks: {e}")
+            logger.error("Error fetching instance for NozomiNetworks: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -93,22 +97,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action NozomiNetworks_Run a CLI Command for NozomiNetworks: {e}")
+                logger.error("Error executing action NozomiNetworks_Run a CLI Command for NozomiNetworks: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for NozomiNetworks")
+            logger.warning("Warning: No active integration instance found for NozomiNetworks")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def nozomi_networks_run_a_query(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], query: Annotated[str, Field(..., description="Specify a query to execute on Nozomi Networks device, for example: alerts | head 10")], record_limit: Annotated[str, Field(default=None, description="Can be used to specify how many records can be returned by the action. If default value of 10 is set, parameter adds \u201c| head 10\u201d to the final query to limit the number of returned records. If nothing is provided for the parameter - all query results are returned. Negative values are ignored.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def nozomi_networks_run_a_query(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], query: Annotated[str, Field(..., description="Specify a query to execute on Nozomi Networks device, for example: alerts | head 10")], record_limit: Annotated[OptionalStr, Field(default=None, description="Can be used to specify how many records can be returned by the action. If default value of 10 is set, parameter adds \u201c| head 10\u201d to the final query to limit the number of returned records. If nothing is provided for the parameter - all query results are returned. Negative values are ignored.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Run a query on Nozomi Networks device. Note: Action is not working with Siemplify Entities.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -134,7 +138,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for NozomiNetworks: {e}")
+            logger.error("Error fetching instance for NozomiNetworks: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -170,22 +174,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action NozomiNetworks_Run a Query for NozomiNetworks: {e}")
+                logger.error("Error executing action NozomiNetworks_Run a Query for NozomiNetworks: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for NozomiNetworks")
+            logger.warning("Warning: No active integration instance found for NozomiNetworks")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def nozomi_networks_list_vulnerabilities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], record_limit: Annotated[str, Field(..., description="Can be used to specify how many records can be returned by the action.")], ip_address: Annotated[str, Field(default=None, description="List vulnerabilities for the provided ip address. Parameter accepts multiple values as a comma separated string.")], cve_score: Annotated[str, Field(default=None, description="Minimum CVE score vulnerability should have to be listed, score can be a number from 0 to 10.")], vulnerability_name_contains: Annotated[str, Field(default=None, description="Specify a string that vulnerability name should contain to be listed.")], cve_id: Annotated[str, Field(default=None, description="If you know specific CVE to look for, provide the related id in this field, for example, CVE-2020-1207. Parameter accepts multiple values as a comma separated string.")], include_vulnerabilities_that_marked_as_resolved: Annotated[bool, Field(default=None, description="Specify whether action should also return vulnerabilities that are marked as resolved.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def nozomi_networks_list_vulnerabilities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], record_limit: Annotated[str, Field(..., description="Can be used to specify how many records can be returned by the action.")], ip_address: Annotated[OptionalStr, Field(default=None, description="List vulnerabilities for the provided ip address. Parameter accepts multiple values as a comma separated string.")], cve_score: Annotated[OptionalStr, Field(default=None, description="Minimum CVE score vulnerability should have to be listed, score can be a number from 0 to 10.")], vulnerability_name_contains: Annotated[OptionalStr, Field(default=None, description="Specify a string that vulnerability name should contain to be listed.")], cve_id: Annotated[OptionalStr, Field(default=None, description="If you know specific CVE to look for, provide the related id in this field, for example, CVE-2020-1207. Parameter accepts multiple values as a comma separated string.")], include_vulnerabilities_that_marked_as_resolved: Annotated[bool | None, Field(default=None, description="Specify whether action should also return vulnerabilities that are marked as resolved.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """List vulnerabilities discovered by Nozomi device based on the provided action input parameters.  Note: Action is not working with Siemplify entities, only with action input parameters.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -211,7 +215,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for NozomiNetworks: {e}")
+            logger.error("Error fetching instance for NozomiNetworks: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -255,22 +259,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action NozomiNetworks_List Vulnerabilities for NozomiNetworks: {e}")
+                logger.error("Error executing action NozomiNetworks_List Vulnerabilities for NozomiNetworks: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for NozomiNetworks")
+            logger.warning("Warning: No active integration instance found for NozomiNetworks")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def nozomi_networks_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def nozomi_networks_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to the Nozomi Networks instance with parameters provided at the integration configuration page on the Marketplace tab.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -296,7 +300,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for NozomiNetworks: {e}")
+            logger.error("Error fetching instance for NozomiNetworks: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -329,22 +333,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action NozomiNetworks_Ping for NozomiNetworks: {e}")
+                logger.error("Error executing action NozomiNetworks_Ping for NozomiNetworks: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for NozomiNetworks")
+            logger.warning("Warning: No active integration instance found for NozomiNetworks")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def nozomi_networks_enrich_entities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], additional_fields_to_add_to_enrichment: Annotated[str, Field(default=None, description="Comma separated list of fields that should be additionally taken from Nodes query to add to fields that are used for enrichment by default.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def nozomi_networks_enrich_entities(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], additional_fields_to_add_to_enrichment: Annotated[OptionalStr, Field(default=None, description="Comma separated list of fields that should be additionally taken from Nodes query to add to fields that are used for enrichment by default.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Enrich Siemplify Host or IP entities based on the information from the Nozomi Networks device.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -370,7 +374,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for NozomiNetworks: {e}")
+            logger.error("Error fetching instance for NozomiNetworks: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -405,8 +409,8 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action NozomiNetworks_Enrich Entities for NozomiNetworks: {e}")
+                logger.error("Error executing action NozomiNetworks_Enrich Entities for NozomiNetworks: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for NozomiNetworks")
+            logger.warning("Warning: No active integration instance found for NozomiNetworks")
             return {"Status": "Failed", "Message": "No active instance found."}

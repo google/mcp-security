@@ -14,9 +14,9 @@
 """Security Operations MCP tools for data table management."""
 
 import logging
-from typing import Any, Dict, List, Optional
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_resource_id
 
 
 # Configure logging
@@ -26,11 +26,11 @@ logger = logging.getLogger('secops-mcp')
 async def create_data_table(
     name: str,
     description: str,
-    header: Dict[str, str],
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-    rows: Optional[List[List[str]]] = None,
+    header: dict[str, str],
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+    rows: list[list[str]] | None = None,
 ) -> str:
     """Create a new data table in Chronicle SIEM.
 
@@ -115,6 +115,7 @@ async def create_data_table(
         - Use the table data to enhance detection logic and reduce false positives.
     """
     try:
+        _validate_resource_id(name, 'name')
         logger.info(f'Creating data table: {name}')
 
         
@@ -164,10 +165,10 @@ async def create_data_table(
 @server.tool()
 async def add_rows_to_data_table(
     table_name: str,
-    rows: List[List[str]],
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
+    rows: list[list[str]],
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
 ) -> str:
     """Add rows to an existing data table in Chronicle SIEM.
 
@@ -241,6 +242,7 @@ async def add_rows_to_data_table(
         - Document the data sources and update procedures for operational teams.
     """
     try:
+        _validate_resource_id(table_name, 'table_name')
         logger.info(f'Adding {len(rows)} rows to data table: {table_name}')
 
         
@@ -273,9 +275,9 @@ async def add_rows_to_data_table(
 @server.tool()
 async def list_data_table_rows(
     table_name: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
     max_rows: int = 50,
 ) -> str:
     """List rows in a data table in Chronicle SIEM.
@@ -336,6 +338,7 @@ async def list_data_table_rows(
         - Set up regular reviews to maintain data quality and relevance.
     """
     try:
+        _validate_resource_id(table_name, 'table_name')
         logger.info(f'Listing rows in data table: {table_name}')
 
         
@@ -376,10 +379,10 @@ async def list_data_table_rows(
 @server.tool()
 async def delete_data_table_rows(
     table_name: str,
-    row_ids: List[str],
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
+    row_ids: list[str],
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
 ) -> str:
     """Delete specific rows from a data table in Chronicle SIEM.
 
@@ -449,6 +452,15 @@ async def delete_data_table_rows(
         - Review and update any documentation that references the deleted data.
     """
     try:
+        _validate_resource_id(table_name, 'table_name')
+        if (
+            isinstance(row_ids, str)
+            or not isinstance(row_ids, (list, tuple))
+            or not row_ids
+        ):
+            raise ValueError('row_ids must be a non-empty list of row IDs.')
+        for row_id in row_ids:
+            _validate_resource_id(row_id, 'row_id')
         logger.info(f'Deleting {len(row_ids)} rows from data table: {table_name}')
 
         

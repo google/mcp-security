@@ -106,7 +106,7 @@ The `--integrations` flag in the server configuration allows you to enable speci
 - **Siemplify** - Advanced Siemplify-specific features
 - **Jira** - Create/update Jira issues
 - **Slack** - Send notifications to Slack
-- **Email** - Send email notifications
+- **Email V2** - Send email notifications
 - **VirusTotal** - Enrich indicators with VirusTotal data
 - **Active Directory** - Query and manage Active Directory
 - **Microsoft Defender ATP** - Integration with Microsoft Defender for Endpoint
@@ -122,7 +122,9 @@ The `--integrations` flag in the server configuration allows you to enable speci
 
 For detailed documentation on each integration, see the [SOAR Integrations](../soar_integrations/index.md) section.
 
-Refer to the files in the `server/secops-soar/marketplace/` directory for a complete list of available integrations. Each integration module provides specific tools for interacting with the corresponding service.
+Refer to the files in the `server/secops-soar/secops_soar_mcp/marketplace/` directory for a complete list of available integrations. Each integration module provides specific tools for interacting with the corresponding service.
+
+Each `--integrations` value is matched against a module file name after spaces and `/` are removed and letters are lowercased, so `Email V2` and `emailv2` both enable `emailv2.py`. Names that match no module are reported as a warning in the server log.
 
 ### Authentication Methods
 

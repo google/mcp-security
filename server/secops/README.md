@@ -375,10 +375,9 @@ $Env:CHRONICLE_CUSTOMER_ID = "your-chronicle-customer-id"
 $Env:CHRONICLE_REGION = "us"
 ```
 
-The `CHRONICLE_REGION` can be one of:
-- `us` - United States (default)
-- `eu` - Europe
-- `asia` - Asia-Pacific
+`CHRONICLE_REGION` accepts a multi-region such as `us`, `eu`, or `europe`, or a regional Chronicle endpoint such as `asia-southeast1`, `europe-west2`, or `australia-southeast1`. When unset, it defaults to `us` and allows per-call `region` selection.
+
+When `CHRONICLE_PROJECT_ID`, `CHRONICLE_CUSTOMER_ID`, or `CHRONICLE_REGION` is configured in the server environment, each configured parameter is pinned to that value by default so tool calls cannot switch tenants unexpectedly. Leave a variable unset to pass it dynamically per tool call, or set `CHRONICLE_ALLOW_TENANT_OVERRIDE=true` to keep environment defaults while allowing per-call overrides.
 
 ### Authentication
 

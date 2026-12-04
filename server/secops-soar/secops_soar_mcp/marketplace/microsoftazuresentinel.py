@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the MicrosoftAzureSentinel integration.
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_run_kql_query(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], kql_query: Annotated[str, Field(..., description="A KQL Query to execute in Azure Sentinel. For example, to get security alerts available in Sentinel, query will be \"SecurityAlert\". Use other action input parameters (time span, limit) to filter the query results. For the examples of KQL queries consider Sentinel \"Logs\" Web page")], time_span: Annotated[str, Field(default=None, description="Time span to look for, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute.")], query_timeout: Annotated[str, Field(default=None, description="Timeout value for the Azure Sentinel hunting rule API call. Note that Siemplify action python process timeout should be adjusted accordingly for this parameter, to not timeout action sooner than specified value because of the python process timeout.")], record_limit: Annotated[str, Field(default=None, description="How many records should be fetched. Optional parameter, if set, adds a \"| limit x\" to the kql query where x is the value set for the record limit. Can be removed if \"limit\" is already set in kql query or not needed.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_run_kql_query(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], kql_query: Annotated[str, Field(..., description="A KQL Query to execute in Azure Sentinel. For example, to get security alerts available in Sentinel, query will be \"SecurityAlert\". Use other action input parameters (time span, limit) to filter the query results. For the examples of KQL queries consider Sentinel \"Logs\" Web page")], time_span: Annotated[OptionalStr, Field(default=None, description="Time span to look for, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute.")], query_timeout: Annotated[OptionalStr, Field(default=None, description="Timeout value for the Azure Sentinel hunting rule API call. Note that Siemplify action python process timeout should be adjusted accordingly for this parameter, to not timeout action sooner than specified value because of the python process timeout.")], record_limit: Annotated[OptionalStr, Field(default=None, description="How many records should be fetched. Optional parameter, if set, adds a \"| limit x\" to the kql query where x is the value set for the record limit. Can be removed if \"limit\" is already set in kql query or not needed.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Run Azure Sentinel KQL Query based on the provided action input parameters.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -99,22 +103,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Run KQL Query for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Run KQL Query for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_get_alert_rule_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_rule_id: Annotated[str, Field(..., description="Alert Rule ID")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_get_alert_rule_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_rule_id: Annotated[str, Field(..., description="Alert Rule ID")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get Details of the Azure Sentinel Scheduled Alert Rule
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -140,7 +144,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -174,22 +178,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Get Alert Rule Details for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Get Alert Rule Details for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_list_custom_hunting_rules(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_names_to_return: Annotated[str, Field(default=None, description="Names for the hunting rules action should return. Comma-separated string")], fetch_specific_hunting_rule_tactics: Annotated[str, Field(default=None, description="What hunting rule tactics action should return. Comma-separated string")], max_rules_to_return: Annotated[str, Field(default=None, description="How many scheduled alert rules the action should return, for example, 50.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_list_custom_hunting_rules(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_names_to_return: Annotated[OptionalStr, Field(default=None, description="Names for the hunting rules action should return. Comma-separated string")], fetch_specific_hunting_rule_tactics: Annotated[OptionalStr, Field(default=None, description="What hunting rule tactics action should return. Comma-separated string")], max_rules_to_return: Annotated[OptionalStr, Field(default=None, description="How many scheduled alert rules the action should return, for example, 50.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """List Custom Hunting Rules available in Sentinel
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -215,7 +219,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -254,22 +258,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_List Custom Hunting Rules for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_List Custom Hunting Rules for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_get_incident_statistic(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], time_frame: Annotated[str, Field(default=None, description="Time frame in hours for which to fetch Incidents")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_get_incident_statistic(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], time_frame: Annotated[OptionalStr, Field(default=None, description="Time frame in hours for which to fetch Incidents")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get Azure Sentinel Incident Statistics
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -295,7 +299,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -330,22 +334,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Get Incident Statistic for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Get Incident Statistic for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_create_alert_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], enable_alert_rule: Annotated[bool, Field(..., description="Enable or disable new alert rule")], name: Annotated[str, Field(..., description="Display name of the new alert rule")], severity: Annotated[List[str], Field(..., description="Severity of the new alert rule")], query: Annotated[str, Field(..., description="Query of the new alert rule")], frequency: Annotated[str, Field(..., description="How frequently to run the query, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], period_of_lookup_data: Annotated[str, Field(..., description="Time of the last lookup data, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], trigger_operator: Annotated[List[str], Field(..., description="Trigger operator for this alert rule.\nPossible values are: GreaterThan, LessThan, Equal, NotEqual")], trigger_threshold: Annotated[str, Field(..., description="Trigger threshold for this alert rule")], enable_suppression: Annotated[bool, Field(..., description="Whether you want to stop running query after alert is generated")], suppression_duration: Annotated[str, Field(..., description="How long you want to stop running query after alert is generated, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], description: Annotated[str, Field(default=None, description="Description of the new alert rule")], tactics: Annotated[str, Field(default=None, description="Tactics of the new alert rule. Comma-separated values.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_create_alert_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], enable_alert_rule: Annotated[bool, Field(..., description="Enable or disable new alert rule")], name: Annotated[str, Field(..., description="Display name of the new alert rule")], severity: Annotated[list[str], Field(..., description="Severity of the new alert rule")], query: Annotated[str, Field(..., description="Query of the new alert rule")], frequency: Annotated[str, Field(..., description="How frequently to run the query, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], period_of_lookup_data: Annotated[str, Field(..., description="Time of the last lookup data, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], trigger_operator: Annotated[list[str], Field(..., description="Trigger operator for this alert rule.\nPossible values are: GreaterThan, LessThan, Equal, NotEqual")], trigger_threshold: Annotated[str, Field(..., description="Trigger threshold for this alert rule")], enable_suppression: Annotated[bool, Field(..., description="Whether you want to stop running query after alert is generated")], suppression_duration: Annotated[str, Field(..., description="How long you want to stop running query after alert is generated, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], description: Annotated[OptionalStr, Field(default=None, description="Description of the new alert rule")], tactics: Annotated[OptionalStr, Field(default=None, description="Tactics of the new alert rule. Comma-separated values.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create Azure Sentinel Scheduled Alert Rule
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -371,7 +375,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -418,22 +422,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Create Alert Rule for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Create Alert Rule for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_update_alert_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_rule_id: Annotated[str, Field(..., description="Alert Rule ID")], enable_alert_rule: Annotated[bool, Field(default=None, description="Enable or disable new alert rule")], name: Annotated[str, Field(default=None, description="Display name of the new alert rule")], severity: Annotated[List[str], Field(default=None, description="Severity of the new alert rule")], query: Annotated[str, Field(default=None, description="Query of the new alert rule")], frequency: Annotated[str, Field(default=None, description="How frequently to run the query, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], period_of_lookup_data: Annotated[str, Field(default=None, description="Time of the last lookup data, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], trigger_operator: Annotated[List[str], Field(default=None, description="Trigger operator for this alert rule.\nPossible values are: GreaterThan, LessThan, Equal, NotEqual")], trigger_threshold: Annotated[str, Field(default=None, description="Trigger threshold for this alert rule")], enable_suppression: Annotated[bool, Field(default=None, description="Whether you want to stop running query after alert is generated")], suppression_duration: Annotated[str, Field(default=None, description="How long you want to stop running query after alert is generated, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], description: Annotated[str, Field(default=None, description="Description of the new alert rule")], tactics: Annotated[str, Field(default=None, description="Tactics of the new alert rule. Comma-separated values.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_update_alert_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_rule_id: Annotated[str, Field(..., description="Alert Rule ID")], enable_alert_rule: Annotated[bool | None, Field(default=None, description="Enable or disable new alert rule")], name: Annotated[OptionalStr, Field(default=None, description="Display name of the new alert rule")], severity: Annotated[list[str] | None, Field(default=None, description="Severity of the new alert rule")], query: Annotated[OptionalStr, Field(default=None, description="Query of the new alert rule")], frequency: Annotated[OptionalStr, Field(default=None, description="How frequently to run the query, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], period_of_lookup_data: Annotated[OptionalStr, Field(default=None, description="Time of the last lookup data, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], trigger_operator: Annotated[list[str] | None, Field(default=None, description="Trigger operator for this alert rule.\nPossible values are: GreaterThan, LessThan, Equal, NotEqual")], trigger_threshold: Annotated[OptionalStr, Field(default=None, description="Trigger threshold for this alert rule")], enable_suppression: Annotated[bool | None, Field(default=None, description="Whether you want to stop running query after alert is generated")], suppression_duration: Annotated[OptionalStr, Field(default=None, description="How long you want to stop running query after alert is generated, use the following format: \nPT + number + (M, H), where M - minutes, H - hours. \nUse P + number + D to specify a number of days. \nCan be combined as P1DT1H1M - 1 day, 1 hour and 1 minute. \nMinimum is 5 minutes, maximum is 14 days.")], description: Annotated[OptionalStr, Field(default=None, description="Description of the new alert rule")], tactics: Annotated[OptionalStr, Field(default=None, description="Tactics of the new alert rule. Comma-separated values.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update Azure Sentinel Scheduled Alert Rule
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -459,7 +463,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -517,22 +521,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Update Alert Rule for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Update Alert Rule for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_list_incidents(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], time_frame: Annotated[str, Field(default=None, description="Time frame in hours for which to fetch Incidents")], status: Annotated[str, Field(default=None, description="Statuses of the incidents to look for. Comma-separated string")], severity: Annotated[str, Field(default=None, description="Severities of the incidents to look for. Comma-separated string.")], how_many_incidents_to_fetch: Annotated[str, Field(default=None, description="How many incidents to fetch")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_list_incidents(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], time_frame: Annotated[OptionalStr, Field(default=None, description="Time frame in hours for which to fetch Incidents")], status: Annotated[OptionalStr, Field(default=None, description="Statuses of the incidents to look for. Comma-separated string")], severity: Annotated[OptionalStr, Field(default=None, description="Severities of the incidents to look for. Comma-separated string.")], how_many_incidents_to_fetch: Annotated[OptionalStr, Field(default=None, description="How many incidents to fetch")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """List Microsoft Azure Sentinel Incidents based on the provided search criteria.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -558,7 +562,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -599,22 +603,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_List Incidents for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_List Incidents for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_add_comment_to_incident(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], incident_number: Annotated[str, Field(..., description="Specify Incident number to add comment to.")], comment_to_add: Annotated[str, Field(..., description="Specify comment to add to Incident")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_add_comment_to_incident(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], incident_number: Annotated[str, Field(..., description="Specify Incident number to add comment to.")], comment_to_add: Annotated[str, Field(..., description="Specify comment to add to Incident")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Add a comment to Azure Sentinel Incident.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -640,7 +644,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -675,22 +679,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Add Comment to Incident for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Add Comment to Incident for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_update_incident_details_v2(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], incident_case_number: Annotated[str, Field(..., description="Specify Azure Sentinel incident number to update.")], title: Annotated[str, Field(default=None, description="Specify new title for the Azure Sentinel incident.")], status: Annotated[List[str], Field(default=None, description="Specify new status for the Azure Sentinel incident.")], severity: Annotated[List[str], Field(default=None, description="Specify new severity for the Azure Sentinel incident.")], description: Annotated[str, Field(default=None, description="Specify new description for the Azure Sentinel incident.")], assigned_to: Annotated[str, Field(default=None, description="Specify the user to assign the incident to.")], closed_reason: Annotated[List[str], Field(default=None, description="If status of the incident is set to Closed, provide a Closed Reason for the incident.")], closing_comment: Annotated[str, Field(default=None, description="Optional closing comment to provide for the closed Azure Sentinel Incident.")], number_of_retries: Annotated[str, Field(default=None, description="Specify the number of retry attempts the action should make if the incident update was unsuccessful.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_update_incident_details_v2(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], incident_case_number: Annotated[str, Field(..., description="Specify Azure Sentinel incident number to update.")], title: Annotated[OptionalStr, Field(default=None, description="Specify new title for the Azure Sentinel incident.")], status: Annotated[list[str] | None, Field(default=None, description="Specify new status for the Azure Sentinel incident.")], severity: Annotated[list[str] | None, Field(default=None, description="Specify new severity for the Azure Sentinel incident.")], description: Annotated[OptionalStr, Field(default=None, description="Specify new description for the Azure Sentinel incident.")], assigned_to: Annotated[OptionalStr, Field(default=None, description="Specify the user to assign the incident to.")], closed_reason: Annotated[list[str] | None, Field(default=None, description="If status of the incident is set to Closed, provide a Closed Reason for the incident.")], closing_comment: Annotated[OptionalStr, Field(default=None, description="Optional closing comment to provide for the closed Azure Sentinel Incident.")], number_of_retries: Annotated[OptionalStr, Field(default=None, description="Specify the number of retry attempts the action should make if the incident update was unsuccessful.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update Incident Details v2. Action is a Chronicle SOAR async action and can be configured for a retry for a longer period of time.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -716,7 +720,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -766,22 +770,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Update Incident Details v2 for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Update Incident Details v2 for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to Microsoft Azure Sentinel
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -807,7 +811,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -840,22 +844,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Ping for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Ping for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_get_custom_hunting_rule_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_id: Annotated[str, Field(..., description="Hunting Rule ID")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_get_custom_hunting_rule_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_id: Annotated[str, Field(..., description="Hunting Rule ID")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get Details of the Azure Sentinel Custom Hunting Rule
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -881,7 +885,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -915,22 +919,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Get Custom Hunting Rule Details for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Get Custom Hunting Rule Details for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_create_custom_hunting_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], display_name: Annotated[str, Field(..., description="Display name of the new custom hunting rule")], query: Annotated[str, Field(..., description="Query of the new custom hunting rule")], description: Annotated[str, Field(default=None, description="Description of the new custom hunting rule")], tactics: Annotated[str, Field(default=None, description="Tactics of the new custom hunting rule. Comma-separated values.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_create_custom_hunting_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], display_name: Annotated[str, Field(..., description="Display name of the new custom hunting rule")], query: Annotated[str, Field(..., description="Query of the new custom hunting rule")], description: Annotated[OptionalStr, Field(default=None, description="Description of the new custom hunting rule")], tactics: Annotated[OptionalStr, Field(default=None, description="Tactics of the new custom hunting rule. Comma-separated values.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create Azure Sentinel Custom Hunting Rule
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -956,7 +960,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -995,22 +999,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Create Custom Hunting Rule for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Create Custom Hunting Rule for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_delete_custom_hunting_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_id: Annotated[str, Field(..., description="Hunting Rule ID")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_delete_custom_hunting_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_id: Annotated[str, Field(..., description="Hunting Rule ID")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Delete Azure Sentinel Custom Hunting Rule
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1036,7 +1040,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1070,22 +1074,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Delete Custom Hunting Rule for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Delete Custom Hunting Rule for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_update_incident_labels(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], incident_case_number: Annotated[str, Field(..., description="Specify Azure Sentinel incident number to update with new labels.")], labels: Annotated[str, Field(..., description="Specify new labels that should be appended to the Incident. Parameter accepts multiple values as a comma-separated string.")], number_of_retries: Annotated[str, Field(default=None, description="Specify the number of retry attempts the action should make if the incident update was unsuccessful.")], retry_every: Annotated[str, Field(default=None, description="Specify what time period in seconds action should wait between incident update retries.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_update_incident_labels(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], incident_case_number: Annotated[str, Field(..., description="Specify Azure Sentinel incident number to update with new labels.")], labels: Annotated[str, Field(..., description="Specify new labels that should be appended to the Incident. Parameter accepts multiple values as a comma-separated string.")], number_of_retries: Annotated[OptionalStr, Field(default=None, description="Specify the number of retry attempts the action should make if the incident update was unsuccessful.")], retry_every: Annotated[OptionalStr, Field(default=None, description="Specify what time period in seconds action should wait between incident update retries.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update Incident Labels. Please consider moving to the v2 version of the action, as it is implemented as a SOAR async action and provides more consistent results.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1111,7 +1115,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1150,22 +1154,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Update Incident Labels for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Update Incident Labels for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_update_incident_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], incident_case_number: Annotated[str, Field(..., description="Specify Azure Sentinel incident number to update.")], title: Annotated[str, Field(default=None, description="Specify new title for the Azure Sentinel incident.")], status: Annotated[List[str], Field(default=None, description="Specify new status for the Azure Sentinel incident.")], severity: Annotated[List[str], Field(default=None, description="Specify new severity for the Azure Sentinel incident.")], description: Annotated[str, Field(default=None, description="Specify new description for the Azure Sentinel incident.")], assigned_to: Annotated[str, Field(default=None, description="Specify the user to assign the incident to.")], closed_reason: Annotated[List[str], Field(default=None, description="If status of the incident is set to Closed, provide a Closed Reason for the incident.")], closing_comment: Annotated[str, Field(default=None, description="Optional closing comment to provide for the closed Azure Sentinel Incident.")], number_of_retries: Annotated[str, Field(default=None, description="Specify the number of retry attempts the action should make if the incident update was unsuccessful.")], retry_every: Annotated[str, Field(default=None, description="Specify what time period action should wait between incident update retries.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_update_incident_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], incident_case_number: Annotated[str, Field(..., description="Specify Azure Sentinel incident number to update.")], title: Annotated[OptionalStr, Field(default=None, description="Specify new title for the Azure Sentinel incident.")], status: Annotated[list[str] | None, Field(default=None, description="Specify new status for the Azure Sentinel incident.")], severity: Annotated[list[str] | None, Field(default=None, description="Specify new severity for the Azure Sentinel incident.")], description: Annotated[OptionalStr, Field(default=None, description="Specify new description for the Azure Sentinel incident.")], assigned_to: Annotated[OptionalStr, Field(default=None, description="Specify the user to assign the incident to.")], closed_reason: Annotated[list[str] | None, Field(default=None, description="If status of the incident is set to Closed, provide a Closed Reason for the incident.")], closing_comment: Annotated[OptionalStr, Field(default=None, description="Optional closing comment to provide for the closed Azure Sentinel Incident.")], number_of_retries: Annotated[OptionalStr, Field(default=None, description="Specify the number of retry attempts the action should make if the incident update was unsuccessful.")], retry_every: Annotated[OptionalStr, Field(default=None, description="Specify what time period action should wait between incident update retries.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update Incident Details. Please consider moving to the v2 version of the action, as it is implemented as a SOAR async action and provides more consistent results.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1191,7 +1195,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1243,22 +1247,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Update Incident Details for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Update Incident Details for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_update_incident_labels_v2(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], incident_case_number: Annotated[str, Field(..., description="Specify Azure Sentinel incident number to update with new labels.")], labels: Annotated[str, Field(..., description="Specify new labels that should be appended to the Incident. Parameter accepts multiple values as a comma-separated string.")], number_of_retries: Annotated[str, Field(default=None, description="Specify the number of retry attempts the action should make if the incident update was unsuccessful.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_update_incident_labels_v2(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], incident_case_number: Annotated[str, Field(..., description="Specify Azure Sentinel incident number to update with new labels.")], labels: Annotated[str, Field(..., description="Specify new labels that should be appended to the Incident. Parameter accepts multiple values as a comma-separated string.")], number_of_retries: Annotated[OptionalStr, Field(default=None, description="Specify the number of retry attempts the action should make if the incident update was unsuccessful.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update Incident Labels v2. Action is a Chronicle SOAR async action and can be configured for a retry for a longer period of time.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1284,7 +1288,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1321,22 +1325,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Update Incident Labels v2 for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Update Incident Labels v2 for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_list_alert_rules(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_rule_severity: Annotated[str, Field(default=None, description="Severities of the alert rules to look for. Comma-separated string")], fetch_specific_alert_rule_types: Annotated[str, Field(default=None, description="What alert rule types action should return. Comma-separated string")], fetch_specific_alert_rule_tactics: Annotated[str, Field(default=None, description="What alert rule tactics action should return. Comma-separated string")], fetch_only_enabled_alert_rules: Annotated[bool, Field(default=None, description="If action should return only enabled alert rules")], max_rules_to_return: Annotated[str, Field(default=None, description="How many scheduled alert rules the action should return, for example, 50.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_list_alert_rules(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_rule_severity: Annotated[OptionalStr, Field(default=None, description="Severities of the alert rules to look for. Comma-separated string")], fetch_specific_alert_rule_types: Annotated[OptionalStr, Field(default=None, description="What alert rule types action should return. Comma-separated string")], fetch_specific_alert_rule_tactics: Annotated[OptionalStr, Field(default=None, description="What alert rule tactics action should return. Comma-separated string")], fetch_only_enabled_alert_rules: Annotated[bool | None, Field(default=None, description="If action should return only enabled alert rules")], max_rules_to_return: Annotated[OptionalStr, Field(default=None, description="How many scheduled alert rules the action should return, for example, 50.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get Azure Sentinel Scheduled Rules list
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1362,7 +1366,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1405,22 +1409,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_List Alert Rules for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_List Alert Rules for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_delete_alert_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_rule_id: Annotated[str, Field(..., description="Alert Rule ID")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_delete_alert_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_rule_id: Annotated[str, Field(..., description="Alert Rule ID")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Delete Azure Sentinel Scheduled Alert Rule
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1446,7 +1450,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1480,22 +1484,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Delete Alert Rule for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Delete Alert Rule for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_update_custom_hunting_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_id: Annotated[str, Field(..., description="Hunting Rule ID")], display_name: Annotated[str, Field(default=None, description="Display name of the new custom hunting rule")], query: Annotated[str, Field(default=None, description="Query of the new custom hunting rule")], description: Annotated[str, Field(default=None, description="Description of the new custom hunting rule")], tactics: Annotated[str, Field(default=None, description="Tactics of the new custom hunting rule. Comma-separated values.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_update_custom_hunting_rule(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_id: Annotated[str, Field(..., description="Hunting Rule ID")], display_name: Annotated[OptionalStr, Field(default=None, description="Display name of the new custom hunting rule")], query: Annotated[OptionalStr, Field(default=None, description="Query of the new custom hunting rule")], description: Annotated[OptionalStr, Field(default=None, description="Description of the new custom hunting rule")], tactics: Annotated[OptionalStr, Field(default=None, description="Tactics of the new custom hunting rule. Comma-separated values.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update Azure Sentinel Custom Hunting Rule
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1521,7 +1525,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1563,22 +1567,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Update Custom Hunting Rule for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Update Custom Hunting Rule for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def microsoft_azure_sentinel_run_custom_hunting_rule_query(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_id: Annotated[str, Field(..., description="Hunting Rule ID")], timeout: Annotated[str, Field(default=None, description="Timeout value for the Azure Sentinel hunting rule API call")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def microsoft_azure_sentinel_run_custom_hunting_rule_query(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], hunting_rule_id: Annotated[str, Field(..., description="Hunting Rule ID")], timeout: Annotated[OptionalStr, Field(default=None, description="Timeout value for the Azure Sentinel hunting rule API call")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Run Custom Hunting Rule Query
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1604,7 +1608,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for MicrosoftAzureSentinel: {e}")
+            logger.error("Error fetching instance for MicrosoftAzureSentinel: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1640,8 +1644,8 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action MicrosoftAzureSentinel_Run Custom Hunting Rule Query for MicrosoftAzureSentinel: {e}")
+                logger.error("Error executing action MicrosoftAzureSentinel_Run Custom Hunting Rule Query for MicrosoftAzureSentinel: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for MicrosoftAzureSentinel")
+            logger.warning("Warning: No active integration instance found for MicrosoftAzureSentinel")
             return {"Status": "Failed", "Message": "No active instance found."}
