@@ -34,6 +34,12 @@ Documentation = "https://github.com/google/mcp-security/tree/main/server/scc#rea
 Repository = "https://github.com/google/mcp-security/tree/main/server/scc"
 Issues = "https://github.com/google/mcp-security/issues"
 
+[project.optional-dependencies]
+test = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0"
+]
+
 [project.scripts]
 scc_mcp = "scc_mcp:main"
 
