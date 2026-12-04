@@ -1,13 +1,179 @@
 """Utility functions for SecOps MCP."""
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional, Tuple
+import re
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from google.api_core import path_template
+
+# Leading DNS label for "{region}-chronicle.googleapis.com".
+# Max 53 chars so "{region}-chronicle" stays within the 63-char RFC 1035 limit.
+_REGION_RE = re.compile(r"[a-z](?:[a-z0-9-]{0,51}[a-z0-9])?", re.ASCII)
+_DISALLOWED_REGIONS = frozenset({"dev", "staging"})
+_PROJECT_ID_RE = re.compile(r"[a-z0-9][a-z0-9.:-]{0,61}[a-z0-9]", re.ASCII)
+_INSTANCE_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,127}", re.ASCII)
+
+_RESOURCE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}", re.ASCII)
+_LOG_TYPE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,254}", re.ASCII)
+_RULE_ID_RE = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9_-]{0,254}(?:@v_[0-9]+_[0-9]+)?", re.ASCII
+)
+_RULE_ID_WILDCARD_REV_RE = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9_-]{0,254}(?:@(?:v_[0-9]+_[0-9]+|-))?", re.ASCII
+)
+
+
+def _validate_region(region: str) -> str:
+    """Validate Chronicle region identifier format."""
+    if (
+        not isinstance(region, str)
+        or not _REGION_RE.fullmatch(region)
+        or region in _DISALLOWED_REGIONS
+    ):
+        raise ValueError(
+            "Invalid Chronicle region format: expected a lowercase ASCII "
+            "Chronicle region identifier."
+        )
+    return region
+
+
+def _validate_project_id(project_id: str) -> str:
+    """Validate Google Cloud project ID format."""
+    if (
+        not isinstance(project_id, str)
+        or ".." in project_id
+        or not _PROJECT_ID_RE.fullmatch(project_id)
+    ):
+        raise ValueError("Invalid Google Cloud project_id format.")
+    return project_id
+
+
+def _validate_customer_id(customer_id: str) -> str:
+    """Validate a Chronicle customer ID as a 32-char or 36-char hex UUID (any version)."""
+    if not isinstance(customer_id, str) or len(customer_id) not in (32, 36):
+        raise ValueError(
+            "Invalid Chronicle customer_id format: expected a 32-char or 36-char UUID."
+        )
+    try:
+        parsed = uuid.UUID(customer_id)
+    except ValueError as exc:
+        raise ValueError(
+            "Invalid Chronicle customer_id format: expected a 32-char or 36-char UUID."
+        ) from exc
+    if customer_id.lower() not in (str(parsed), parsed.hex):
+        raise ValueError(
+            "Invalid Chronicle customer_id format: expected a 32-char or 36-char UUID."
+        )
+    return customer_id
+
+
+def _extract_canonical_resource_id(
+    value: str, *, collection: str, field_name: str
+) -> str:
+    """Validate a canonical AIP resource name via path_template and return its leaf ID."""
+    if "\n" in value or "\r" in value:
+        raise ValueError(f"Invalid {field_name} format.")
+    tmpl = f"projects/*/locations/*/instances/*/{collection}/*"
+    if not path_template.validate(tmpl, value):
+        raise ValueError(f"Invalid {field_name} format.")
+    parts = value.split("/")
+    try:
+        _validate_project_id(parts[1])
+        _validate_region(parts[3])
+    except ValueError as exc:
+        raise ValueError(f"Invalid {field_name} format.") from exc
+    if not _INSTANCE_SEGMENT_RE.fullmatch(parts[5]):
+        raise ValueError(f"Invalid {field_name} format.")
+    return parts[7]
+
+
+def _validate_resource_id(value: Any, field_name: str = "resource_id") -> str:
+    """Validate a single-segment Chronicle resource identifier."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or ".." in value
+        or value.endswith(".")
+        or not _RESOURCE_ID_RE.fullmatch(value)
+    ):
+        raise ValueError(f"Invalid {field_name} format.")
+    return value
+
+
+def _normalize_and_validate_resource_id(
+    value: Any, *, collection: str, field_name: str
+) -> str:
+    """Validate a bare ID, short '<collection>/<id>', or canonical resource name."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or ".." in value
+        or "\n" in value
+        or "\r" in value
+    ):
+        raise ValueError(f"Invalid {field_name} format.")
+    if "/" not in value:
+        return _validate_resource_id(value, field_name)
+    if path_template.validate(f"{collection}/*", value):
+        candidate = value.split("/", 1)[1]
+        return _validate_resource_id(candidate, field_name)
+    candidate = _extract_canonical_resource_id(
+        value, collection=collection, field_name=field_name
+    )
+    return _validate_resource_id(candidate, field_name)
+
+
+def _validate_log_type(value: Any, *, allow_wildcard: bool = False) -> str:
+    """Validate a Chronicle log_type path segment."""
+    if not isinstance(value, str) or not value:
+        raise ValueError("Invalid log_type format.")
+    if allow_wildcard and value == "-":
+        return value
+    if not _LOG_TYPE_RE.fullmatch(value):
+        raise ValueError("Invalid log_type format.")
+    return value
+
+
+def _validate_rule_id(
+    value: Any, *, allow_wildcard_revision: bool = False
+) -> str:
+    """Validate a Chronicle rule_id (including optional @v_<sec>_<nsec> revision)."""
+    pattern = (
+        _RULE_ID_WILDCARD_REV_RE if allow_wildcard_revision else _RULE_ID_RE
+    )
+    if not isinstance(value, str) or not value or not pattern.fullmatch(value):
+        raise ValueError("Invalid rule_id format.")
+    return value
+
+
+def _normalize_and_validate_rule_id(value: Any) -> str:
+    """Validate a bare/versioned rule ID, short 'rules/<id>', or canonical rule name and return bare rule ID."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or ".." in value
+        or "\n" in value
+        or "\r" in value
+    ):
+        raise ValueError("Invalid rule_id format.")
+    if "/" not in value:
+        _validate_rule_id(value, allow_wildcard_revision=False)
+        return value.split("@", 1)[0]
+    if path_template.validate("rules/*", value):
+        candidate = value.split("/", 1)[1]
+    else:
+        candidate = _extract_canonical_resource_id(
+            value, collection="rules", field_name="rule_id"
+        )
+    _validate_rule_id(candidate, allow_wildcard_revision=False)
+    return candidate.split("@", 1)[0]
 
 def parse_time_range(
-    start_time: Optional[str], 
-    end_time: Optional[str], 
+    start_time: str | None,
+    end_time: str | None,
     hours_back: int
-) -> Tuple[datetime, datetime]:
+) -> tuple[datetime, datetime]:
     """Parses ISO strings or defaults to hours_back.
     
     Args:
@@ -25,15 +191,15 @@ def parse_time_range(
     if end_time:
         end_dt = datetime.fromisoformat(end_time)
         if end_dt.tzinfo is None:
-            end_dt = end_dt.replace(tzinfo=timezone.utc)
+            end_dt = end_dt.replace(tzinfo=UTC)
     else:
-        end_dt = datetime.now(timezone.utc)
+        end_dt = datetime.now(UTC)
 
     # Parse start_time if provided
     if start_time:
         start_dt = datetime.fromisoformat(start_time)
         if start_dt.tzinfo is None:
-            start_dt = start_dt.replace(tzinfo=timezone.utc)
+            start_dt = start_dt.replace(tzinfo=UTC)
     else:
         # Fallback to hours_back from end_dt
         start_dt = end_dt - timedelta(hours=hours_back)

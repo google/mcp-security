@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the ServiceDeskPlus integration.
 
     @mcp.tool()
-    async def service_desk_plus_create_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], subject: Annotated[str, Field(..., description="The subject of the request.")], requester: Annotated[str, Field(default=None, description="The requester of the request. If not specified, set to the user of the API key.")], description: Annotated[str, Field(default=None, description="The description of the request.")], status: Annotated[str, Field(default=None, description="The status of the request.")], technician: Annotated[str, Field(default=None, description="The name of the technician assigned to the request.")], priority: Annotated[str, Field(default=None, description="The priority of the request.")], urgency: Annotated[str, Field(default=None, description="The urgency of the request.")], category: Annotated[str, Field(default=None, description="The category of the request.")], request_template: Annotated[str, Field(default=None, description="The template of the request.")], request_type: Annotated[str, Field(default=None, description="The type of the request. I.e: Incident, Service Request, etc.")], due_by_time_ms: Annotated[str, Field(default=None, description="The due date of the request in milliseconds.")], mode: Annotated[str, Field(default=None, description="The mode of the request.")], level: Annotated[str, Field(default=None, description="The level of the request.")], site: Annotated[str, Field(default=None, description="The site of the request.")], group: Annotated[str, Field(default=None, description="The group of the request.")], impact: Annotated[str, Field(default=None, description="The impact of the request.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_create_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], subject: Annotated[str, Field(..., description="The subject of the request.")], requester: Annotated[OptionalStr, Field(default=None, description="The requester of the request. If not specified, set to the user of the API key.")], description: Annotated[OptionalStr, Field(default=None, description="The description of the request.")], status: Annotated[OptionalStr, Field(default=None, description="The status of the request.")], technician: Annotated[OptionalStr, Field(default=None, description="The name of the technician assigned to the request.")], priority: Annotated[OptionalStr, Field(default=None, description="The priority of the request.")], urgency: Annotated[OptionalStr, Field(default=None, description="The urgency of the request.")], category: Annotated[OptionalStr, Field(default=None, description="The category of the request.")], request_template: Annotated[OptionalStr, Field(default=None, description="The template of the request.")], request_type: Annotated[OptionalStr, Field(default=None, description="The type of the request. I.e: Incident, Service Request, etc.")], due_by_time_ms: Annotated[OptionalStr, Field(default=None, description="The due date of the request in milliseconds.")], mode: Annotated[OptionalStr, Field(default=None, description="The mode of the request.")], level: Annotated[OptionalStr, Field(default=None, description="The level of the request.")], site: Annotated[OptionalStr, Field(default=None, description="The site of the request.")], group: Annotated[OptionalStr, Field(default=None, description="The group of the request.")], impact: Annotated[OptionalStr, Field(default=None, description="The impact of the request.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create a new request
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -123,22 +127,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Create Request for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Create Request for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_create_alert_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], subject: Annotated[str, Field(..., description="The subject of the request.")], requester: Annotated[str, Field(default=None, description="The requester of the request. If not specified, set to the user of the API key.")], status: Annotated[str, Field(default=None, description="The status of the request.")], technician: Annotated[str, Field(default=None, description="The name of the technician assigned to the request.")], priority: Annotated[str, Field(default=None, description="The priority of the request.")], urgency: Annotated[str, Field(default=None, description="The urgency of the request.")], category: Annotated[str, Field(default=None, description="The category of the request.")], request_template: Annotated[str, Field(default=None, description="The template of the request.")], request_type: Annotated[str, Field(default=None, description="The type of the request. I.e: Incident, Service Request, etc.")], due_by_time_ms: Annotated[str, Field(default=None, description="The due date of the request in milliseconds.")], mode: Annotated[str, Field(default=None, description="The mode of the request.")], level: Annotated[str, Field(default=None, description="The level of the request.")], site: Annotated[str, Field(default=None, description="The site of the request.")], group: Annotated[str, Field(default=None, description="The group of the request.")], impact: Annotated[str, Field(default=None, description="The impact of the request.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_create_alert_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], subject: Annotated[str, Field(..., description="The subject of the request.")], requester: Annotated[OptionalStr, Field(default=None, description="The requester of the request. If not specified, set to the user of the API key.")], status: Annotated[OptionalStr, Field(default=None, description="The status of the request.")], technician: Annotated[OptionalStr, Field(default=None, description="The name of the technician assigned to the request.")], priority: Annotated[OptionalStr, Field(default=None, description="The priority of the request.")], urgency: Annotated[OptionalStr, Field(default=None, description="The urgency of the request.")], category: Annotated[OptionalStr, Field(default=None, description="The category of the request.")], request_template: Annotated[OptionalStr, Field(default=None, description="The template of the request.")], request_type: Annotated[OptionalStr, Field(default=None, description="The type of the request. I.e: Incident, Service Request, etc.")], due_by_time_ms: Annotated[OptionalStr, Field(default=None, description="The due date of the request in milliseconds.")], mode: Annotated[OptionalStr, Field(default=None, description="The mode of the request.")], level: Annotated[OptionalStr, Field(default=None, description="The level of the request.")], site: Annotated[OptionalStr, Field(default=None, description="The site of the request.")], group: Annotated[OptionalStr, Field(default=None, description="The group of the request.")], impact: Annotated[OptionalStr, Field(default=None, description="The impact of the request.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create an request related to a Siemplify alert
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -164,7 +168,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -226,22 +230,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Create Alert Request for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Create Alert Request for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_add_note_and_wait_for_reply(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The requests' ID.")], note: Annotated[str, Field(..., description="The note's content.")], is_public: Annotated[bool, Field(..., description="Whether to make the note public or not.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_add_note_and_wait_for_reply(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The requests' ID.")], note: Annotated[str, Field(..., description="The note's content.")], is_public: Annotated[bool, Field(..., description="Whether to make the note public or not.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Add a note and wait for new notes to be added to the given request.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -267,7 +271,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -303,22 +307,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Add Note And Wait For Reply for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Add Note And Wait For Reply for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to ServiceDesk Plus instance.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -344,7 +348,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -377,22 +381,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Ping for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Ping for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_update_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The id of the request to update.")], requester: Annotated[str, Field(default=None, description="The requester of the request. If not specified, set to the user of the API key.")], description: Annotated[str, Field(default=None, description="The description of the request.")], status: Annotated[str, Field(default=None, description="The status of the request.")], technician: Annotated[str, Field(default=None, description="The name of the technician assigned to the request.")], priority: Annotated[str, Field(default=None, description="The priority of the request.")], urgency: Annotated[str, Field(default=None, description="The urgency of the request.")], category: Annotated[str, Field(default=None, description="The category of the request.")], request_template: Annotated[str, Field(default=None, description="The template of the request.")], request_type: Annotated[str, Field(default=None, description="The type of the request. I.e: Incident, Service Request, etc.")], due_by_time_ms: Annotated[str, Field(default=None, description="The due date of the request in milliseconds.")], mode: Annotated[str, Field(default=None, description="The mode of the request.")], level: Annotated[str, Field(default=None, description="The level of the request.")], site: Annotated[str, Field(default=None, description="The site of the request.")], group: Annotated[str, Field(default=None, description="The group of the request.")], impact: Annotated[str, Field(default=None, description="The impact of the request.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_update_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The id of the request to update.")], requester: Annotated[OptionalStr, Field(default=None, description="The requester of the request. If not specified, set to the user of the API key.")], description: Annotated[OptionalStr, Field(default=None, description="The description of the request.")], status: Annotated[OptionalStr, Field(default=None, description="The status of the request.")], technician: Annotated[OptionalStr, Field(default=None, description="The name of the technician assigned to the request.")], priority: Annotated[OptionalStr, Field(default=None, description="The priority of the request.")], urgency: Annotated[OptionalStr, Field(default=None, description="The urgency of the request.")], category: Annotated[OptionalStr, Field(default=None, description="The category of the request.")], request_template: Annotated[OptionalStr, Field(default=None, description="The template of the request.")], request_type: Annotated[OptionalStr, Field(default=None, description="The type of the request. I.e: Incident, Service Request, etc.")], due_by_time_ms: Annotated[OptionalStr, Field(default=None, description="The due date of the request in milliseconds.")], mode: Annotated[OptionalStr, Field(default=None, description="The mode of the request.")], level: Annotated[OptionalStr, Field(default=None, description="The level of the request.")], site: Annotated[OptionalStr, Field(default=None, description="The site of the request.")], group: Annotated[OptionalStr, Field(default=None, description="The group of the request.")], impact: Annotated[OptionalStr, Field(default=None, description="The impact of the request.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update a request
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -418,7 +422,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -482,22 +486,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Update Request for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Update Request for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_get_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The ID of the request.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_get_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The ID of the request.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Retrieve information about a request
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -523,7 +527,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -557,22 +561,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Get Request for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Get Request for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_close_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The request's ID.")], comment: Annotated[str, Field(..., description="Closing comment.")], resolution_acknowledged: Annotated[bool, Field(..., description="Whether the resolution of the request is acknowledged or not.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_close_request(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The request's ID.")], comment: Annotated[str, Field(..., description="Closing comment.")], resolution_acknowledged: Annotated[bool, Field(..., description="Whether the resolution of the request is acknowledged or not.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Close a request
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -598,7 +602,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -634,22 +638,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Close Request for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Close Request for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_wait_for_field_update(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The ID of the request.")], field_name: Annotated[str, Field(..., description="The name of the field to be updated.")], values: Annotated[str, Field(..., description="Desired values for the given field.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_wait_for_field_update(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The ID of the request.")], field_name: Annotated[str, Field(..., description="The name of the field to be updated.")], values: Annotated[str, Field(..., description="Desired values for the given field.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Wait for a field of a request ot update to a desired value.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -675,7 +679,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -711,22 +715,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Wait For Field Update for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Wait For Field Update for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_add_note(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The requests' ID.")], note: Annotated[str, Field(..., description="The note's content.")], is_public: Annotated[bool, Field(..., description="Whether to make the note public or not.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_add_note(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The requests' ID.")], note: Annotated[str, Field(..., description="The note's content.")], is_public: Annotated[bool, Field(..., description="Whether to make the note public or not.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Add a note to a request
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -752,7 +756,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -788,22 +792,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Add Note for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Add Note for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def service_desk_plus_wait_for_status_update(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The ID of the request.")], statuses: Annotated[str, Field(..., description="Desired request statuses, comma separated.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def service_desk_plus_wait_for_status_update(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], request_id: Annotated[str, Field(..., description="The ID of the request.")], statuses: Annotated[str, Field(..., description="Desired request statuses, comma separated.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Wait for the status of a request ot update to a desired status.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -829,7 +833,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ServiceDeskPlus: {e}")
+            logger.error("Error fetching instance for ServiceDeskPlus: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -864,8 +868,8 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ServiceDeskPlus_Wait For Status Update for ServiceDeskPlus: {e}")
+                logger.error("Error executing action ServiceDeskPlus_Wait For Status Update for ServiceDeskPlus: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ServiceDeskPlus")
+            logger.warning("Warning: No active integration instance found for ServiceDeskPlus")
             return {"Status": "Failed", "Message": "No active instance found."}

@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the IBoss integration.
 
     @mcp.tool()
-    async def i_boss_list_policy_block_list_entries(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify in which policy category do you want to list Block List entries.")], max_entries_to_return: Annotated[str, Field(default=None, description="Specify how many entries to return.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def i_boss_list_policy_block_list_entries(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify in which policy category do you want to list Block List entries.")], max_entries_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many entries to return.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Return iBoss Block List entries in a specific group.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IBoss: {e}")
+            logger.error("Error fetching instance for IBoss: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -95,22 +99,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IBoss_List Policy Block List Entries for IBoss: {e}")
+                logger.error("Error executing action IBoss_List Policy Block List Entries for IBoss: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IBoss")
+            logger.warning("Warning: No active integration instance found for IBoss")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def i_boss_remove_url_from_policy_block_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify from which policy category do you want to remove the URL.")], start_port: Annotated[str, Field(default=None, description="Specify start port related to the URL that needs to be deleted. This parameter is mandatory, if the desired URL has a defined start port. This is an IBoss limitation.")], end_port: Annotated[str, Field(default=None, description="Specify end port related to the URL that needs to be deleted. This parameter is mandatory, if the desired URL has a defined end port. This is an IBoss limitation.")], strip_scheme: Annotated[bool, Field(default=None, description="If enabled, action will strip the scheme related to the URL.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def i_boss_remove_url_from_policy_block_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify from which policy category do you want to remove the URL.")], start_port: Annotated[OptionalStr, Field(default=None, description="Specify start port related to the URL that needs to be deleted. This parameter is mandatory, if the desired URL has a defined start port. This is an IBoss limitation.")], end_port: Annotated[OptionalStr, Field(default=None, description="Specify end port related to the URL that needs to be deleted. This parameter is mandatory, if the desired URL has a defined end port. This is an IBoss limitation.")], strip_scheme: Annotated[bool | None, Field(default=None, description="If enabled, action will strip the scheme related to the URL.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Remove URL from iBoss Block List.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -136,7 +140,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IBoss: {e}")
+            logger.error("Error fetching instance for IBoss: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -176,14 +180,14 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IBoss_Remove URL from Policy Block List for IBoss: {e}")
+                logger.error("Error executing action IBoss_Remove URL from Policy Block List for IBoss: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IBoss")
+            logger.warning("Warning: No active integration instance found for IBoss")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def i_boss_url_lookup(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], group_id: Annotated[str, Field(default=None, description="Specify for which group to perform  a URL Lookup. If nothing is specified, \u201cDefault\u201d group will be used.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def i_boss_url_lookup(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], group_id: Annotated[OptionalStr, Field(default=None, description="Specify for which group to perform  a URL Lookup. If nothing is specified, \u201cDefault\u201d group will be used.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """
 Perform URL Lookup.
 
@@ -192,9 +196,9 @@ Action Parameters: Group ID: Specify for which group to perform a URL Lookup. If
 Returns:
 dict: A dictionary containing the result of the action execution.
 """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -220,7 +224,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IBoss: {e}")
+            logger.error("Error fetching instance for IBoss: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -255,22 +259,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IBoss_URL Lookup for IBoss: {e}")
+                logger.error("Error executing action IBoss_URL Lookup for IBoss: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IBoss")
+            logger.warning("Warning: No active integration instance found for IBoss")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def i_boss_url_recategorization(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def i_boss_url_recategorization(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Submit URL for recategorization.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -296,7 +300,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IBoss: {e}")
+            logger.error("Error fetching instance for IBoss: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -329,22 +333,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IBoss_URL Recategorization for IBoss: {e}")
+                logger.error("Error executing action IBoss_URL Recategorization for IBoss: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IBoss")
+            logger.warning("Warning: No active integration instance found for IBoss")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def i_boss_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def i_boss_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to the iBoss with parameters provided at the integration configuration page on the Marketplace tab.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -370,7 +374,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IBoss: {e}")
+            logger.error("Error fetching instance for IBoss: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -403,22 +407,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IBoss_Ping for IBoss: {e}")
+                logger.error("Error executing action IBoss_Ping for IBoss: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IBoss")
+            logger.warning("Warning: No active integration instance found for IBoss")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def i_boss_remove_ip_from_policy_block_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify from which policy category do you want to remove IP.")], start_port: Annotated[str, Field(default=None, description="Specify start port related to the IP that needs to be deleted. This parameter is mandatory, if the desired URL has a defined start port. This is an IBoss limitation.")], end_port: Annotated[str, Field(default=None, description="Specify end port related to the IP that needs to be deleted. This parameter is mandatory, if the desired IP has a defined end port. This is an IBoss limitation.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def i_boss_remove_ip_from_policy_block_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify from which policy category do you want to remove IP.")], start_port: Annotated[OptionalStr, Field(default=None, description="Specify start port related to the IP that needs to be deleted. This parameter is mandatory, if the desired URL has a defined start port. This is an IBoss limitation.")], end_port: Annotated[OptionalStr, Field(default=None, description="Specify end port related to the IP that needs to be deleted. This parameter is mandatory, if the desired IP has a defined end port. This is an IBoss limitation.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Remove IP from iBoss Block List.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -444,7 +448,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IBoss: {e}")
+            logger.error("Error fetching instance for IBoss: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -482,22 +486,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IBoss_Remove IP from Policy Block List for IBoss: {e}")
+                logger.error("Error executing action IBoss_Remove IP from Policy Block List for IBoss: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IBoss")
+            logger.warning("Warning: No active integration instance found for IBoss")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def i_boss_add_ip_to_policy_block_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify to which policy category you want to add the IP.")], priority: Annotated[str, Field(..., description="Specify priority of the IP that needs to be blocked.")], direction: Annotated[List[str], Field(..., description="Specify what is the direction of the IP.")], start_port: Annotated[str, Field(default=None, description="Specify the start port related to the IP that needs to be blocked. Note: if only \"Start Port\" or \"End Port\" is specified, the value will be added to both action parameters.")], end_port: Annotated[str, Field(default=None, description="Specify the end port related to the IP that needs to be blocked. Note: if only \"Start Port\" or \"End Port\" is specified, the value will be added to both action parameters.")], note: Annotated[str, Field(default=None, description="Add a note related to the IP that needs to be blocked.")], is_regular_expression: Annotated[bool, Field(default=None, description="If enabled, IP will be considered as a regular expression.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def i_boss_add_ip_to_policy_block_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify to which policy category you want to add the IP.")], priority: Annotated[str, Field(..., description="Specify priority of the IP that needs to be blocked.")], direction: Annotated[list[str], Field(..., description="Specify what is the direction of the IP.")], start_port: Annotated[OptionalStr, Field(default=None, description="Specify the start port related to the IP that needs to be blocked. Note: if only \"Start Port\" or \"End Port\" is specified, the value will be added to both action parameters.")], end_port: Annotated[OptionalStr, Field(default=None, description="Specify the end port related to the IP that needs to be blocked. Note: if only \"Start Port\" or \"End Port\" is specified, the value will be added to both action parameters.")], note: Annotated[OptionalStr, Field(default=None, description="Add a note related to the IP that needs to be blocked.")], is_regular_expression: Annotated[bool | None, Field(default=None, description="If enabled, IP will be considered as a regular expression.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Add IP to iBoss Block List.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -523,7 +527,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IBoss: {e}")
+            logger.error("Error fetching instance for IBoss: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -567,22 +571,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IBoss_Add IP to Policy Block List for IBoss: {e}")
+                logger.error("Error executing action IBoss_Add IP to Policy Block List for IBoss: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IBoss")
+            logger.warning("Warning: No active integration instance found for IBoss")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def i_boss_add_url_to_policy_block_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify to which policy category you want to add the URL.")], priority: Annotated[str, Field(..., description="Specify priority of the URL that needs to be blocked.")], direction: Annotated[List[str], Field(..., description="Specify what is the direction of the URL.")], start_port: Annotated[str, Field(default=None, description="Specify the start port related to the URL that needs to be blocked. Note: if only \"Start Port\" or \"End Port\" is specified, the value will be added to both action parameters.")], end_port: Annotated[str, Field(default=None, description="Specify the end port related to the URL that needs to be blocked. Note: if only \"Start Port\" or \"End Port\" is specified, the value will be added to both action parameters.")], note: Annotated[str, Field(default=None, description="Add a note related to the URL that needs to be blocked.")], is_regular_expression: Annotated[bool, Field(default=None, description="If enabled, URL will be considered as a regular expression.")], strip_scheme: Annotated[bool, Field(default=None, description="If enabled, action will strip the scheme related to the URL.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def i_boss_add_url_to_policy_block_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], category_id: Annotated[str, Field(..., description="Specify to which policy category you want to add the URL.")], priority: Annotated[str, Field(..., description="Specify priority of the URL that needs to be blocked.")], direction: Annotated[list[str], Field(..., description="Specify what is the direction of the URL.")], start_port: Annotated[OptionalStr, Field(default=None, description="Specify the start port related to the URL that needs to be blocked. Note: if only \"Start Port\" or \"End Port\" is specified, the value will be added to both action parameters.")], end_port: Annotated[OptionalStr, Field(default=None, description="Specify the end port related to the URL that needs to be blocked. Note: if only \"Start Port\" or \"End Port\" is specified, the value will be added to both action parameters.")], note: Annotated[OptionalStr, Field(default=None, description="Add a note related to the URL that needs to be blocked.")], is_regular_expression: Annotated[bool | None, Field(default=None, description="If enabled, URL will be considered as a regular expression.")], strip_scheme: Annotated[bool | None, Field(default=None, description="If enabled, action will strip the scheme related to the URL.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Add URL to iBoss Block List.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -608,7 +612,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IBoss: {e}")
+            logger.error("Error fetching instance for IBoss: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -654,8 +658,8 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IBoss_Add URL to Policy Block List for IBoss: {e}")
+                logger.error("Error executing action IBoss_Add URL to Policy Block List for IBoss: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IBoss")
+            logger.warning("Warning: No active integration instance found for IBoss")
             return {"Status": "Failed", "Message": "No active instance found."}

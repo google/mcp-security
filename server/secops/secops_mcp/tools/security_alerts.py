@@ -16,9 +16,10 @@
 import json
 import logging
 from datetime import datetime, timedelta, timezone
+from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
-from typing import Any, Dict, Optional
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_resource_id
 
 
 # Configure logging
@@ -26,12 +27,12 @@ logger = logging.getLogger('secops-mcp')
 
 @server.tool()
 async def get_security_alerts(
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
     hours_back: int = 24,
     max_alerts: int = 10,
     status_filter: str = 'feedback_summary.status != "CLOSED"',
-    region: Optional[str] = None,
+    region: str | None = None,
 ) -> str:
     """Get security alerts directly from Chronicle SIEM.
 
@@ -156,11 +157,11 @@ async def get_security_alerts(
 @server.tool()
 async def get_security_alert_by_id(
     alert_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
     include_detections: bool = True,
-) -> Dict[str, Any]:
+) -> Dict[str, Any]:  # noqa: UP006
     """Get security alert by ID directly from Chronicle SIEM.
 
     Retrieves the Chronicle alert object as a structured dictionary,
@@ -204,27 +205,28 @@ async def get_security_alert_by_id(
         return {"error": "alert_id is required"}
 
     try:
+        _validate_resource_id(alert_id, 'alert_id')
         chronicle = get_chronicle_client(project_id, customer_id, region)
         return chronicle.get_alert(alert_id, include_detections)
     except Exception as e:
-        logger.error(f"Error retrieving alert {alert_id}: {e}", exc_info=True)
+        logger.error("Error retrieving alert %s: %s", alert_id, e, exc_info=True)
         return {"error": f"Error retrieving security alert for {alert_id}: {e}"}
 
 
 @server.tool()
 async def do_update_security_alert(
     alert_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-    reason: Optional[str] = None,
-    priority: Optional[str] = None,
-    status: Optional[str] = None,
-    verdict: Optional[str] = None,
-    severity: Optional[int] = None,
-    comment: Optional[str] = None,
-    root_cause: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+    reason: str | None = None,
+    priority: str | None = None,
+    status: str | None = None,
+    verdict: str | None = None,
+    severity: int | None = None,
+    comment: str | None = None,
+    root_cause: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006
     """Update security alert attributes directly in Chronicle SIEM.
 
     Modifies specific fields of an existing security alert within Chronicle based on its ID. This function allows for updates to an alert's status, severity, verdict, assigned scores, comments, and other metadata. This is typically performed after an investigation, triage, or automated analysis provides new insights or conclusions about the alert. At least one of the optional fields related to alert attributes (e.g., status, severity, comment) should be provided to perform a meaningful update.
@@ -291,6 +293,7 @@ async def do_update_security_alert(
         return {"error": "alert_id is required"}
 
     try:
+        _validate_resource_id(alert_id, 'alert_id')
         chronicle = get_chronicle_client(project_id, customer_id, region)
         return chronicle.update_alert(
             alert_id,
@@ -303,6 +306,6 @@ async def do_update_security_alert(
             severity=severity,
         )
     except Exception as e:
-        logger.error(f"Error updating alert {alert_id}: {e}", exc_info=True)
+        logger.error("Error updating alert %s: %s", alert_id, e, exc_info=True)
         return {"error": f"Error updating security alert for {alert_id}: {e}"}
 

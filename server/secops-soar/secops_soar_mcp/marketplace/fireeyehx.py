@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the FireEyeHX integration.
 
     @mcp.tool()
-    async def fire_eye_hx_is_contain_malware_alerts(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_is_contain_malware_alerts(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Check if malware alerts are listed for provided Siemplify Host or IP entities on FireEye HX server.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -92,22 +96,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Is Contain Malware Alerts for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Is Contain Malware Alerts for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_cancel_host_contain(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_cancel_host_contain(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create a cancel host contain task on the FireEye HX server based on the Siemplify IP or Host Siemplify entities. Note: Action is not supported for Linux hosts by Fireye HX.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -133,7 +137,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -166,22 +170,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Cancel Host Contain for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Cancel Host Contain for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_get_host_alert_groups(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], acknowledgment_filter: Annotated[List[str], Field(default=None, description="Specify whether you want to return all of the alert groups or only acknowledged/unacknowledged.")], max_alert_groups_to_return: Annotated[str, Field(default=None, description="Specify how many Alert Groups to return per entity. Default: 20.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_get_host_alert_groups(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], acknowledgment_filter: Annotated[list[str] | None, Field(default=None, description="Specify whether you want to return all of the alert groups or only acknowledged/unacknowledged.")], max_alert_groups_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many Alert Groups to return per entity. Default: 20.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """List alert groups related to a host in FireEye HX. Supported entities: Hostname, IP Address.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -207,7 +211,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -244,22 +248,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Get Host Alert Groups for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Get Host Alert Groups for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_contain_host(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], approve_containment: Annotated[bool, Field(..., description="Specify if containment request for host should be automatically approved to create contain host task on FireEye HX server. If not approved automatically, containment request can be approved in FireEye HX web console.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_contain_host(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], approve_containment: Annotated[bool, Field(..., description="Specify if containment request for host should be automatically approved to create contain host task on FireEye HX server. If not approved automatically, containment request can be approved in FireEye HX web console.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create contain host task on the FireEye HX server based on the Siemplify IP or Host Siemplify entities. Note: Action is not supported for Linux hosts by Fireye HX.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -285,7 +289,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -319,22 +323,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Contain Host for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Contain Host for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_get_host_info(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_get_host_info(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Enrich Siemplify Host or IP entities based on the information from the FireEye HX.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -360,7 +364,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -393,22 +397,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Get Host Info for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Get Host Info for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_get_alert_group_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_group_id: Annotated[str, Field(..., description="Specify a comma-separated list of Alert Group IDs for which you want to retrieve details.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_get_alert_group_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_group_id: Annotated[str, Field(..., description="Specify a comma-separated list of Alert Group IDs for which you want to retrieve details.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get full alert group details for provided Alert Group by it’s ID.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -434,7 +438,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -468,22 +472,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Get Alert Group Details for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Get Alert Group Details for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to the FireEye HX server with parameters provided at the integration configuration page on the Marketplace tab.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -509,7 +513,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -542,22 +546,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Ping for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Ping for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_get_alerts_in_alert_group(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_group_id: Annotated[str, Field(..., description="Specify a comma-separated list of Alert Group IDs for which you want to retrieve alerts.")], limit: Annotated[str, Field(default=None, description="Specify the maximum amount of alerts listings coming back from the API, for the alert group. Default is 50.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_get_alerts_in_alert_group(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_group_id: Annotated[str, Field(..., description="Specify a comma-separated list of Alert Group IDs for which you want to retrieve alerts.")], limit: Annotated[OptionalStr, Field(default=None, description="Specify the maximum amount of alerts listings coming back from the API, for the alert group. Default is 50.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get all the alerts found in the specified alert group.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -583,7 +587,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -619,22 +623,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Get Alerts in Alert Group for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Get Alerts in Alert Group for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_acknowledge_alert_groups(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], alert_groups_i_ds: Annotated[str, Field(..., description="Specify the Alert Groups IDs you would like to Acknowledge.")], acknowledgment: Annotated[List[str], Field(..., description="Specify whether you would like to Acknowledge or Un-acknowledge the specified alert groups")], acknowledgment_comment: Annotated[str, Field(default=None, description="Specify the acknowledgment comment you would like to add to the relevant alert groups")], limit: Annotated[str, Field(default=None, description="Specify the maximum amount of alert group listings coming back from the API, in the JSON result.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_acknowledge_alert_groups(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], alert_groups_i_ds: Annotated[str, Field(..., description="Specify the Alert Groups IDs you would like to Acknowledge.")], acknowledgment: Annotated[list[str], Field(..., description="Specify whether you would like to Acknowledge or Un-acknowledge the specified alert groups")], acknowledgment_comment: Annotated[OptionalStr, Field(default=None, description="Specify the acknowledgment comment you would like to add to the relevant alert groups")], limit: Annotated[OptionalStr, Field(default=None, description="Specify the maximum amount of alert group listings coming back from the API, in the JSON result.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Acknowledge alert groups handled by Siemplify to better sync between HX platform and Siemplify. Note - you can acknowledge alert groups only , not alerts, via the HX API.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -660,7 +664,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -699,22 +703,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Acknowledge Alert Groups for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Acknowledge Alert Groups for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_get_list_of_file_acquisitions_for_host(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], search_term: Annotated[str, Field(default=None, description="Searches all file acquisitions for hosts connected to the FireEye HX server. The search_term can be any condition value.")], limit: Annotated[str, Field(default=None, description="How many records action should return, for example, 100.")], filter_field: Annotated[str, Field(default=None, description="Lists only results with the specified field value, results can be filtered by external correlation identifier (external_id).")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_get_list_of_file_acquisitions_for_host(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], search_term: Annotated[OptionalStr, Field(default=None, description="Searches all file acquisitions for hosts connected to the FireEye HX server. The search_term can be any condition value.")], limit: Annotated[OptionalStr, Field(default=None, description="How many records action should return, for example, 100.")], filter_field: Annotated[OptionalStr, Field(default=None, description="Lists only results with the specified field value, results can be filtered by external correlation identifier (external_id).")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get list of file acquisitions requested for host from FireEye HX server. Action works on Host or IP Siemplify entities.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -740,7 +744,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -779,22 +783,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Get List of File Acquisitions For Host for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Get List of File Acquisitions For Host for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_get_alerts(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], limit: Annotated[str, Field(default=None, description="How many alerts action should return, for example, 100.")], has_share_mode: Annotated[List[str], Field(default=None, description="Filter alerts that were triggered from indicators with specific share mode. Available values: any, restricted, unrestricted.")], alert_resolution_status: Annotated[List[str], Field(default=None, description="Filter alerts based on alert resolution status. Available values: any, active_threat, alert, block, partial_block.")], alert_reported_in_last_x_hours: Annotated[str, Field(default=None, description="Filter alerts reported in last x hours, for example last 4 hours.")], alert_source: Annotated[List[str], Field(default=None, description="Source of alert. Available values: any, exd (exploit detection), mal (malware alert), ioc (indicator of compromise).")], alert_id: Annotated[str, Field(default=None, description="Return specific alert by alert identifier.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_get_alerts(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], limit: Annotated[OptionalStr, Field(default=None, description="How many alerts action should return, for example, 100.")], has_share_mode: Annotated[list[str] | None, Field(default=None, description="Filter alerts that were triggered from indicators with specific share mode. Available values: any, restricted, unrestricted.")], alert_resolution_status: Annotated[list[str] | None, Field(default=None, description="Filter alerts based on alert resolution status. Available values: any, active_threat, alert, block, partial_block.")], alert_reported_in_last_x_hours: Annotated[OptionalStr, Field(default=None, description="Filter alerts reported in last x hours, for example last 4 hours.")], alert_source: Annotated[list[str] | None, Field(default=None, description="Source of alert. Available values: any, exd (exploit detection), mal (malware alert), ioc (indicator of compromise).")], alert_id: Annotated[OptionalStr, Field(default=None, description="Return specific alert by alert identifier.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get FireEye HX alerts based on provided Siemplify entity and search conditions. Action works on Host or IP Siemplify entities.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -820,7 +824,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -865,22 +869,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Get Alerts for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Get Alerts for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_get_indicators(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], indicator_category: Annotated[str, Field(default=None, description="The indicator category.")], search_term: Annotated[str, Field(default=None, description="The search term can be any name, category, signature, source, or condition value.")], limit: Annotated[str, Field(default=None, description="How many indicators action should return, for example, 100.")], share_mode: Annotated[List[str], Field(default=None, description="Filter indicators based on specific share mode. Available values: any, restricted, unrestricted, visible.")], sort_by_field: Annotated[str, Field(default=None, description="Sorts the results by the specified field in ascending order.")], created_by: Annotated[str, Field(default=None, description="Filter indicators based on author.")], has_associated_alerts: Annotated[bool, Field(default=None, description="Specify if only indicators, which have associated alerts should be returned.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_get_indicators(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], indicator_category: Annotated[OptionalStr, Field(default=None, description="The indicator category.")], search_term: Annotated[OptionalStr, Field(default=None, description="The search term can be any name, category, signature, source, or condition value.")], limit: Annotated[OptionalStr, Field(default=None, description="How many indicators action should return, for example, 100.")], share_mode: Annotated[list[str] | None, Field(default=None, description="Filter indicators based on specific share mode. Available values: any, restricted, unrestricted, visible.")], sort_by_field: Annotated[OptionalStr, Field(default=None, description="Sorts the results by the specified field in ascending order.")], created_by: Annotated[OptionalStr, Field(default=None, description="Filter indicators based on author.")], has_associated_alerts: Annotated[bool | None, Field(default=None, description="Specify if only indicators, which have associated alerts should be returned.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get information on indicators of compromise (IOC) from FireEye HX server based on provided search parameters.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -906,7 +910,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -953,22 +957,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Get Indicators for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Get Indicators for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def fire_eye_hx_get_indicator(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], indicator_category: Annotated[str, Field(..., description="Specify indicator category uri_name value. uri_name can be found by running \u201cGet Indicators\u201d action.")], indicator_name: Annotated[str, Field(..., description="Specify indicator uri_name value. uri_name can be found by running \u201cGet Indicators\u201d action.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def fire_eye_hx_get_indicator(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], indicator_category: Annotated[str, Field(..., description="Specify indicator category uri_name value. uri_name can be found by running \u201cGet Indicators\u201d action.")], indicator_name: Annotated[str, Field(..., description="Specify indicator uri_name value. uri_name can be found by running \u201cGet Indicators\u201d action.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get information on specific Indicator from FireEye HX server.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -994,7 +998,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for FireEyeHX: {e}")
+            logger.error("Error fetching instance for FireEyeHX: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1029,8 +1033,8 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action FireEyeHX_Get Indicator for FireEyeHX: {e}")
+                logger.error("Error executing action FireEyeHX_Get Indicator for FireEyeHX: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for FireEyeHX")
+            logger.warning("Warning: No active integration instance found for FireEyeHX")
             return {"Status": "Failed", "Message": "No active instance found."}

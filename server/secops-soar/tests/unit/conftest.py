@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import pytest
 import pytest_asyncio
 
 
@@ -21,3 +22,24 @@ async def setup_bindings():
     bindings/http_client directly and must not require real SOAR
     credentials or network access."""
     yield
+
+
+@pytest.fixture(scope="session")
+def requires_verbatim_str() -> None:
+    """Skips tests that need JSON text to reach an exact `str` parameter verbatim.
+
+    pyproject allows `mcp[cli]>=1.4.1,<2.0`. Older 1.x releases decode JSON
+    objects and arrays even for a parameter annotated exactly `str`, so the
+    original text is gone before validation. Those releases cannot pass the
+    byte-for-byte assertions, so they are skipped there.
+    """
+    from mcp.server.fastmcp.utilities.func_metadata import func_metadata
+
+    from secops_soar_mcp.utils.optional_str import OptionalStr
+
+    def probe(value: OptionalStr = None) -> None: ...
+
+    text = '{"a":1,"a":2}'
+    parsed = func_metadata(probe).pre_parse_json({"value": text})
+    if parsed["value"] != text:
+        pytest.skip("installed mcp decodes JSON text even for an exact `str` parameter")
