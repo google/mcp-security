@@ -19,15 +19,20 @@ from typing import Any, Dict, List, Optional, Union
 from secops.chronicle.client import APIVersion
 from secops.chronicle.utils.request_utils import chronicle_request
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _extract_and_validate_path_segment
 
 logger = logging.getLogger("secops-mcp")
 
 
 def _format_case_name(instance_id: str, case_id: str) -> str:
-    """Format full case resource name if only ID is provided."""
-    if case_id.startswith("projects/"):
-        return case_id
-    return f"{instance_id}/cases/{case_id}"
+    """Validate and format full case resource name."""
+    short_id = _extract_and_validate_path_segment(
+        case_id,
+        collection="cases",
+        field_name="case_id",
+        instance_id=instance_id,
+    )
+    return f"{instance_id}/cases/{short_id}"
 
 
 def _get_base_endpoint(chronicle: Any, version: str = "v1") -> str:
@@ -1627,7 +1632,12 @@ async def get_case_comment(
     try:
         chronicle = get_chronicle_client(project_id, customer_id, region)
         short_id = _format_case_name(chronicle.instance_id, case_id).split("/")[-1]
-        short_comment_id = comment_id.split("/")[-1]
+        short_comment_id = _extract_and_validate_path_segment(
+            comment_id,
+            collection="caseComments",
+            field_name="comment_id",
+            instance_id=chronicle.instance_id,
+        )
         url = f"{_get_base_endpoint(chronicle)}/cases/{short_id}/caseComments/{short_comment_id}"
         response = chronicle.session.get(url)
         if response.status_code != 200:
@@ -1651,7 +1661,12 @@ async def update_case_comment(
     try:
         chronicle = get_chronicle_client(project_id, customer_id, region)
         short_id = _format_case_name(chronicle.instance_id, case_id).split("/")[-1]
-        short_comment_id = comment_id.split("/")[-1]
+        short_comment_id = _extract_and_validate_path_segment(
+            comment_id,
+            collection="caseComments",
+            field_name="comment_id",
+            instance_id=chronicle.instance_id,
+        )
         url = f"{_get_base_endpoint(chronicle)}/cases/{short_id}/caseComments/{short_comment_id}"
         response = chronicle.session.patch(
             url, params={"updateMask": "comment"}, json={"comment": comment}
@@ -1676,7 +1691,12 @@ async def delete_case_comment(
     try:
         chronicle = get_chronicle_client(project_id, customer_id, region)
         short_id = _format_case_name(chronicle.instance_id, case_id).split("/")[-1]
-        short_comment_id = comment_id.split("/")[-1]
+        short_comment_id = _extract_and_validate_path_segment(
+            comment_id,
+            collection="caseComments",
+            field_name="comment_id",
+            instance_id=chronicle.instance_id,
+        )
         url = f"{_get_base_endpoint(chronicle)}/cases/{short_id}/caseComments/{short_comment_id}"
         response = chronicle.session.delete(url)
         if response.status_code not in (200, 204):

@@ -18,8 +18,10 @@ from typing import Any, Dict, List, Optional
 
 from secops.chronicle.case import APIVersion, chronicle_paginated_request
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _extract_and_validate_path_segment
 
 logger = logging.getLogger("secops-mcp")
+
 
 def _v1alpha_base(chronicle: Any) -> str:
     base = getattr(chronicle, "base_v1alpha_url", None)
@@ -28,11 +30,10 @@ def _v1alpha_base(chronicle: Any) -> str:
     return str(chronicle.base_url)
 
 
-
 def _extract_id(value: str, segment: str) -> str:
-    if f"/{segment}/" in value:
-        return value.split(f"/{segment}/")[-1].split("/")[0]
-    return value
+    return _extract_and_validate_path_segment(
+        value, collection=segment, field_name=f"{segment}_id"
+    )
 
 
 @server.tool()

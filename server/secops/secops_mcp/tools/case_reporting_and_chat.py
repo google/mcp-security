@@ -17,8 +17,10 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _extract_and_validate_path_segment
 
 logger = logging.getLogger("secops-mcp")
+
 
 def _v1alpha_base(chronicle: Any) -> str:
     base = getattr(chronicle, "base_v1alpha_url", None)
@@ -27,11 +29,10 @@ def _v1alpha_base(chronicle: Any) -> str:
     return str(chronicle.base_url)
 
 
-
 def _extract_id(value: str, segment: str) -> str:
-    if f"/{segment}/" in value:
-        return value.split(f"/{segment}/")[-1].split("/")[0]
-    return value
+    return _extract_and_validate_path_segment(
+        value, collection=segment, field_name=f"{segment}_id"
+    )
 
 
 @server.tool()
@@ -505,9 +506,32 @@ async def batch_delete_case_chat_messages(
 ) -> Dict[str, Any]:
     """Download Case Chat Message Attachment (`GET /v1alpha/{parent}/cases/{case}/chatMessages/{chat_message}/attachments/{attachment}:download`)."""
     try:
-        chronicle = get_chronicle_client(project_id, customer_id, region)
+        if not names or not isinstance(names[0], str) or not names[0]:
+            return {"error": "names parameter must contain a valid chat attachment identifier"}
         short_case = _extract_id(case_id, "cases")
-        target = names[0] if names else ""
+        raw_target = names[0]
+        if "/attachments/" in raw_target:
+            if raw_target.startswith("projects/"):
+                msg_id = _extract_and_validate_path_segment(
+                    raw_target, collection="chatMessages", field_name="chat_message_id"
+                )
+                att_id = _extract_and_validate_path_segment(
+                    raw_target, collection="attachments", field_name="attachment_id"
+                )
+            else:
+                parts = raw_target.split("/")
+                if len(parts) != 3 or parts[1] != "attachments":
+                    raise ValueError("Invalid chat attachment identifier format.")
+                msg_id = _extract_and_validate_path_segment(
+                    parts[0], field_name="chat_message_id"
+                )
+                att_id = _extract_and_validate_path_segment(
+                    parts[2], field_name="attachment_id"
+                )
+            target = f"{msg_id}/attachments/{att_id}"
+        else:
+            target = _extract_id(raw_target, "chatMessages")
+        chronicle = get_chronicle_client(project_id, customer_id, region)
         url = f"{_v1alpha_base(chronicle)}/{chronicle.instance_id}/cases/{short_case}/chatMessages/{target}:download"
         response = chronicle.session.get(url)
         if response.status_code not in (200, 204):

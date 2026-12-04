@@ -17,6 +17,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _extract_and_validate_path_segment
 
 logger = logging.getLogger("secops-mcp")
 
@@ -107,8 +108,13 @@ async def list_integration_actions(
         Dict[str, Any]: List of integration actions (e.g. 'block_ip', 'get_user_details').
     """
     try:
+        short_id = _extract_and_validate_path_segment(
+            integration_id,
+            collection="integrations",
+            field_name="integration_id",
+            allow_wildcard=True,
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_id = integration_id.split("/")[-1] if integration_id != "-" else "-"
         url = f"{_get_base_endpoint(chronicle)}/integrations/{short_id}/actions"
 
         params: Dict[str, Any] = {"pageSize": page_size}
@@ -157,8 +163,13 @@ async def list_integration_instances(
         Dict[str, Any]: List of integration instances with instance GUIDs.
     """
     try:
+        short_id = _extract_and_validate_path_segment(
+            integration_id,
+            collection="integrations",
+            field_name="integration_id",
+            allow_wildcard=True,
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_id = integration_id.split("/")[-1] if integration_id != "-" else "-"
         url = f"{_get_base_endpoint(chronicle)}/integrations/{short_id}/integrationInstances"
 
         params: Dict[str, Any] = {"pageSize": page_size}
@@ -209,9 +220,17 @@ async def execute_integration_instance_test(
         Dict[str, Any]: Test result containing success status and message.
     """
     try:
+        short_integ = _extract_and_validate_path_segment(
+            integration_id,
+            collection="integrations",
+            field_name="integration_id",
+        )
+        short_inst = _extract_and_validate_path_segment(
+            instance_id,
+            collection="integrationInstances",
+            field_name="instance_id",
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_integ = integration_id.split("/")[-1]
-        short_inst = instance_id.split("/")[-1]
         url = f"{_get_base_endpoint(chronicle)}/integrations/{short_integ}/integrationInstances/{short_inst}:executeTest"
 
         response = chronicle.session.post(url, json={})
@@ -265,8 +284,10 @@ async def execute_manual_action(
         if not case_id or not action_name:
             return {"error": "Both case_id and action_name parameters are required"}
 
+        short_case_id = _extract_and_validate_path_segment(
+            case_id, collection="cases", field_name="case_id"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
         url = f"{_get_base_endpoint(chronicle, 'v1alpha')}/legacyCases:executeManualAction"
 
         body: Dict[str, Any] = {

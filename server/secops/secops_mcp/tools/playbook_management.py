@@ -17,6 +17,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _extract_and_validate_path_segment
 
 logger = logging.getLogger("secops-mcp")
 
@@ -109,8 +110,10 @@ async def get_playbook(
         if not playbook_id:
             return {"error": "playbook_id parameter is required"}
 
+        short_id = _extract_and_validate_path_segment(
+            playbook_id, collection="playbooks", field_name="playbook_id"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_id = playbook_id.split("/")[-1]
         v1alpha_base = _get_base_endpoint(chronicle, version="v1alpha")
         legacy_url = f"{v1alpha_base}/legacyPlaybooks:legacyGetWorkflowFullInfoByIdentifier"
         legacy_resp = chronicle.session.get(legacy_url, params={"identifier": short_id})
@@ -153,8 +156,10 @@ async def list_playbook_instances(
         if not case_id:
             return {"error": "case_id parameter is required"}
 
+        short_case_id = _extract_and_validate_path_segment(
+            case_id, collection="cases", field_name="case_id"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
         v1alpha_base = _get_base_endpoint(chronicle, version="v1alpha")
         url = f"{v1alpha_base}/legacyPlaybooks:legacyGetWorkflowInstancesCards"
 
@@ -205,9 +210,13 @@ async def execute_playbook(
         if not case_id or not playbook_id:
             return {"error": "Both case_id and playbook_id parameters are required"}
 
+        short_case_id = _extract_and_validate_path_segment(
+            case_id, collection="cases", field_name="case_id"
+        )
+        short_playbook_id = _extract_and_validate_path_segment(
+            playbook_id, collection="playbooks", field_name="playbook_id"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
-        short_playbook_id = playbook_id.split("/")[-1]
         v1alpha_base = _get_base_endpoint(chronicle, version="v1alpha")
 
         # 1. Try native v1alpha Case:attachPlaybook endpoint first

@@ -309,3 +309,162 @@ async def test_consolidated_case_services(mock_chronicle_client):
         assert (await create_case_tag_definition({"tag": "apt"})) == {"status": "OK"}
         assert (await list_case_queue_filters()) == {"status": "OK"}
         assert (await create_case_queue_filter({"displayName": "My Open High Priority"})) == {"status": "OK"}
+
+
+@pytest.mark.parametrize(
+    ("raw_value", "collection", "allow_wildcard", "expected"),
+    [
+        ("101", "cases", False, "101"),
+        ("cases/101", "cases", False, "101"),
+        ("-", "cases", True, "-"),
+        (
+            "projects/proj-123/locations/us/instances/cust-456/cases/101",
+            "cases",
+            False,
+            "101",
+        ),
+        (
+            "projects/proj-123/locations/us/instances/cust-456/cases/101/caseAlerts/a1",
+            "caseAlerts",
+            False,
+            "a1",
+        ),
+        (
+            "projects/proj-123/locations/us/instances/cust-456/cases/101/caseAlerts/a1",
+            "cases",
+            False,
+            "101",
+        ),
+    ],
+)
+def test_extract_and_validate_path_segment_valid(
+    raw_value, collection, allow_wildcard, expected
+):
+    from secops_mcp.utils import _extract_and_validate_path_segment
+
+    assert (
+        _extract_and_validate_path_segment(
+            raw_value,
+            collection=collection,
+            field_name="test_id",
+            allow_wildcard=allow_wildcard,
+            instance_id="projects/proj-123/locations/us/instances/cust-456",
+        )
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    "bad_value",
+    [
+        "",
+        "..",
+        ".",
+        "../other",
+        "a/b",
+        "id?foo=bar",
+        "id#section",
+        "id%2fother",
+        "id\\other",
+        "id with space",
+        "id\r\nheader",
+        "id\x00null",
+        "rules/ru_1",
+        "projects/other-proj/locations/us/instances/cust-456/cases/101",
+        "projects/proj-123/locations/dev/instances/cust-456/cases/101",
+    ],
+)
+def test_extract_and_validate_path_segment_rejects_invalid(bad_value):
+    from secops_mcp.utils import _extract_and_validate_path_segment
+
+    with pytest.raises(ValueError):
+        _extract_and_validate_path_segment(
+            bad_value,
+            collection="cases",
+            field_name="case_id",
+            instance_id="projects/proj-123/locations/us/instances/cust-456",
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_id", ["../other", "id?x=1", "id#frag", "id\n", "a/b"])
+async def test_case_suite_tools_reject_invalid_path_ids(
+    mock_chronicle_client, bad_id
+):
+    from secops_mcp.tools.case_alert_management import get_case_alert
+    from secops_mcp.tools.case_close_definitions import get_case_close_definition
+    from secops_mcp.tools.case_management import get_case
+    from secops_mcp.tools.case_reporting_and_chat import (
+        batch_delete_case_chat_messages,
+    )
+    from secops_mcp.tools.connector_event_management import get_connector_event
+    from secops_mcp.tools.entity_investigation import get_involved_entity
+    from secops_mcp.tools.integration_management import (
+        execute_integration_instance_test,
+    )
+    from secops_mcp.tools.playbook_management import (
+        execute_playbook,
+        get_playbook,
+    )
+
+    with (
+        patch("secops_mcp.tools.case_management.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.case_alert_management.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.case_close_definitions.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.case_detections_and_events.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.case_reporting_and_chat.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.case_wall_records.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.connector_event_management.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.entity_investigation.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.integration_management.get_chronicle_client", return_value=mock_chronicle_client),
+        patch("secops_mcp.tools.playbook_management.get_chronicle_client", return_value=mock_chronicle_client),
+    ):
+        calls = [
+            get_case(case_id=bad_id),
+            get_case_comment(case_id="101", comment_id=bad_id),
+            get_case_alert(case_id="101", alert_id=bad_id),
+            get_case_close_definition(close_definition_id=bad_id),
+            get_case_detection(case_id="101", detection_id=bad_id),
+            get_case_wall_record(case_id="101", wall_record_id=bad_id),
+            batch_delete_case_chat_messages(case_id="101", names=[bad_id]),
+            get_connector_event(connector_event_id=bad_id, case_id="101", alert_id="a1"),
+            get_involved_entity(case_id="101", alert_id="a1", involved_entity_id=bad_id),
+            execute_integration_instance_test(integration_id=bad_id, instance_id="inst-1"),
+            get_playbook(playbook_id=bad_id),
+            execute_playbook(case_id=bad_id, playbook_id="pb-1"),
+        ]
+        for coro in calls:
+            res = await coro
+            assert "error" in res
+
+    mock_chronicle_client.session.get.assert_not_called()
+    mock_chronicle_client.session.post.assert_not_called()
+    mock_chronicle_client.session.patch.assert_not_called()
+    mock_chronicle_client.session.delete.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_get_connector_event_canonical_name_validates_instance(
+    mock_chronicle_client,
+):
+    from secops_mcp.tools.connector_event_management import get_connector_event
+
+    with patch(
+        "secops_mcp.tools.connector_event_management.get_chronicle_client",
+        return_value=mock_chronicle_client,
+    ):
+        valid_name = (
+            "projects/proj-123/locations/us/instances/cust-456"
+            "/cases/101/caseAlerts/a1/connectorEvents/evt-1"
+        )
+        ok = await get_connector_event(connector_event_id=valid_name)
+        assert ok == {"status": "OK"}
+
+        other_name = (
+            "projects/other-proj/locations/us/instances/cust-456"
+            "/cases/101/caseAlerts/a1/connectorEvents/evt-1"
+        )
+        denied = await get_connector_event(connector_event_id=other_name)
+        assert "error" in denied
+        assert "active Chronicle instance" in denied["error"]
+        assert mock_chronicle_client.session.get.call_count == 1

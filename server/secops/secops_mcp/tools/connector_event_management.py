@@ -17,6 +17,7 @@ import logging
 from typing import Any, Dict, Optional
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _extract_and_validate_path_segment
 
 logger = logging.getLogger("secops-mcp")
 
@@ -62,9 +63,27 @@ async def list_connector_events(
         Dict[str, Any]: List of connector event objects and pagination metadata.
     """
     try:
+        short_case = (
+            _extract_and_validate_path_segment(
+                case_id,
+                collection="cases",
+                field_name="case_id",
+                allow_wildcard=True,
+            )
+            if case_id
+            else "-"
+        )
+        short_alert = (
+            _extract_and_validate_path_segment(
+                alert_id,
+                collection="caseAlerts",
+                field_name="alert_id",
+                allow_wildcard=True,
+            )
+            if alert_id
+            else "-"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case = case_id.split("/")[-1] if case_id else "-"
-        short_alert = alert_id.split("/")[-1] if alert_id else "-"
         url = (
             f"{_get_base_endpoint(chronicle, 'v1alpha')}/cases/{short_case}/"
             f"caseAlerts/{short_alert}/connectorEvents"
@@ -117,19 +136,63 @@ async def get_connector_event(
         if not connector_event_id:
             return {"error": "connector_event_id parameter is required"}
 
-        chronicle = get_chronicle_client(project_id, customer_id, region)
         if "/connectorEvents/" in connector_event_id:
-            # Extract relative path from full resource name if supplied
-            rel_path = connector_event_id.split("/instances/")[-1].split("/", 1)[-1]
-            url = f"{_get_base_endpoint(chronicle, 'v1alpha')}/{rel_path}"
-        else:
-            short_case = case_id.split("/")[-1] if case_id else "-"
-            short_alert = alert_id.split("/")[-1] if alert_id else "-"
-            short_id = connector_event_id.split("/")[-1]
-            url = (
-                f"{_get_base_endpoint(chronicle, 'v1alpha')}/cases/{short_case}/"
-                f"caseAlerts/{short_alert}/connectorEvents/{short_id}"
+            short_case = _extract_and_validate_path_segment(
+                connector_event_id,
+                collection="cases",
+                field_name="case_id",
+                allow_wildcard=True,
             )
+            short_alert = _extract_and_validate_path_segment(
+                connector_event_id,
+                collection="caseAlerts",
+                field_name="alert_id",
+                allow_wildcard=True,
+            )
+            short_id = _extract_and_validate_path_segment(
+                connector_event_id,
+                collection="connectorEvents",
+                field_name="connector_event_id",
+            )
+            chronicle = get_chronicle_client(project_id, customer_id, region)
+            _extract_and_validate_path_segment(
+                connector_event_id,
+                collection="connectorEvents",
+                field_name="connector_event_id",
+                instance_id=chronicle.instance_id,
+            )
+        else:
+            short_case = (
+                _extract_and_validate_path_segment(
+                    case_id,
+                    collection="cases",
+                    field_name="case_id",
+                    allow_wildcard=True,
+                )
+                if case_id
+                else "-"
+            )
+            short_alert = (
+                _extract_and_validate_path_segment(
+                    alert_id,
+                    collection="caseAlerts",
+                    field_name="alert_id",
+                    allow_wildcard=True,
+                )
+                if alert_id
+                else "-"
+            )
+            short_id = _extract_and_validate_path_segment(
+                connector_event_id,
+                collection="connectorEvents",
+                field_name="connector_event_id",
+            )
+            chronicle = get_chronicle_client(project_id, customer_id, region)
+
+        url = (
+            f"{_get_base_endpoint(chronicle, 'v1alpha')}/cases/{short_case}/"
+            f"caseAlerts/{short_alert}/connectorEvents/{short_id}"
+        )
 
         response = chronicle.session.get(url)
         if response.status_code != 200:

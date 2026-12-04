@@ -18,8 +18,10 @@ from typing import Any, Dict, List, Optional
 
 from secops_mcp.server import get_chronicle_client, server
 from secops_mcp.tools.case_detections_and_events import list_case_events
+from secops_mcp.utils import _extract_and_validate_path_segment
 
 logger = logging.getLogger("secops-mcp")
+
 
 def _v1alpha_base(chronicle: Any) -> str:
     base = getattr(chronicle, "base_v1alpha_url", None)
@@ -28,14 +30,11 @@ def _v1alpha_base(chronicle: Any) -> str:
     return str(chronicle.base_url)
 
 
-
 def _format_case_alert_name(instance_id: str, case_id: str, alert_id: str) -> str:
-    """Format full case alert resource name."""
-    if alert_id.startswith("projects/"):
-        return alert_id
-    if case_id.startswith("projects/"):
-        return f"{case_id}/caseAlerts/{alert_id}"
-    return f"{instance_id}/cases/{case_id}/caseAlerts/{alert_id}"
+    """Validate and format full case alert resource name."""
+    short_case = _extract_case_id(case_id, instance_id=instance_id)
+    short_alert = _extract_alert_id(alert_id, instance_id=instance_id)
+    return f"{instance_id}/cases/{short_case}/caseAlerts/{short_alert}"
 
 
 def _get_base_endpoint(chronicle: Any, version: str = "v1") -> str:
@@ -83,8 +82,9 @@ async def list_case_alerts(
         if not case_id:
             return {"error": "case_id parameter is required"}
 
+        short_case_id = _extract_case_id(case_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
+        short_case_id = _extract_case_id(case_id, instance_id=chronicle.instance_id)
         url = f"{_get_base_endpoint(chronicle)}/cases/{short_case_id}/caseAlerts"
 
         params: Dict[str, Any] = {"pageSize": page_size}
@@ -128,9 +128,11 @@ async def get_case_alert(
         if not case_id or not alert_id:
             return {"error": "Both case_id and alert_id parameters are required"}
 
+        short_case_id = _extract_case_id(case_id)
+        short_alert_id = _extract_alert_id(alert_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
-        short_alert_id = alert_id.split("/")[-1]
+        short_case_id = _extract_case_id(case_id, instance_id=chronicle.instance_id)
+        short_alert_id = _extract_alert_id(alert_id, instance_id=chronicle.instance_id)
         url = f"{_get_base_endpoint(chronicle)}/cases/{short_case_id}/caseAlerts/{short_alert_id}"
 
         response = chronicle.session.get(url)
@@ -190,9 +192,11 @@ async def update_case_alert(
         if not update_mask:
             return {"error": "update_mask parameter is required"}
 
+        short_case_id = _extract_case_id(case_id)
+        short_alert_id = _extract_alert_id(alert_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
-        short_alert_id = alert_id.split("/")[-1]
+        short_case_id = _extract_case_id(case_id, instance_id=chronicle.instance_id)
+        short_alert_id = _extract_alert_id(alert_id, instance_id=chronicle.instance_id)
         alert_name = _format_case_alert_name(chronicle.instance_id, short_case_id, short_alert_id)
         url = f"{_get_base_endpoint(chronicle)}/cases/{short_case_id}/caseAlerts/{short_alert_id}"
 
@@ -342,10 +346,19 @@ async def move_case_alert(
         if not source_case_id or not alert_id or not destination_case_id:
             return {"error": "source_case_id, alert_id, and destination_case_id parameters are all required"}
 
+        short_src_case_id = _extract_case_id(source_case_id)
+        short_alert_id = _extract_alert_id(alert_id)
+        short_dest_case_id = _extract_case_id(destination_case_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_src_case_id = source_case_id.split("/")[-1]
-        short_alert_id = alert_id.split("/")[-1]
-        short_dest_case_id = destination_case_id.split("/")[-1]
+        short_src_case_id = _extract_case_id(
+            source_case_id, instance_id=chronicle.instance_id
+        )
+        short_alert_id = _extract_alert_id(
+            alert_id, instance_id=chronicle.instance_id
+        )
+        short_dest_case_id = _extract_case_id(
+            destination_case_id, instance_id=chronicle.instance_id
+        )
 
         url = f"{_get_base_endpoint(chronicle)}/cases/{short_src_case_id}/caseAlerts/{short_alert_id}:move"
 
@@ -387,9 +400,11 @@ async def add_alert_tag(
         if not case_id or not alert_id or not tag:
             return {"error": "case_id, alert_id, and tag parameters are all required"}
 
+        short_case_id = _extract_case_id(case_id)
+        short_alert_id = _extract_alert_id(alert_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
-        short_alert_id = alert_id.split("/")[-1]
+        short_case_id = _extract_case_id(case_id, instance_id=chronicle.instance_id)
+        short_alert_id = _extract_alert_id(alert_id, instance_id=chronicle.instance_id)
         url = f"{_get_base_endpoint(chronicle, 'v1alpha')}/cases/{short_case_id}/caseAlerts/{short_alert_id}:addTag"
 
         response = chronicle.session.post(url, json={"tag": tag})
@@ -429,9 +444,11 @@ async def remove_alert_tag(
         if not case_id or not alert_id or not tag:
             return {"error": "case_id, alert_id, and tag parameters are all required"}
 
+        short_case_id = _extract_case_id(case_id)
+        short_alert_id = _extract_alert_id(alert_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
-        short_alert_id = alert_id.split("/")[-1]
+        short_case_id = _extract_case_id(case_id, instance_id=chronicle.instance_id)
+        short_alert_id = _extract_alert_id(alert_id, instance_id=chronicle.instance_id)
         url = f"{_get_base_endpoint(chronicle, 'v1alpha')}/cases/{short_case_id}/caseAlerts/{short_alert_id}:removeTag"
 
         response = chronicle.session.post(url, json={"tag": tag})
@@ -473,7 +490,7 @@ async def list_alert_group_identifiers_by_case(
         if not case_id:
             return {"error": "case_id parameter is required"}
 
-        short_case_id = case_id.split("/")[-1]
+        short_case_id = _extract_case_id(case_id)
         alerts_res = await list_case_alerts(
             case_id=short_case_id,
             project_id=project_id,
@@ -532,8 +549,8 @@ async def list_events_by_alert(
         if not case_id or not alert_id:
             return {"error": "Both case_id and alert_id parameters are required"}
 
-        short_case_id = case_id.split("/")[-1]
-        short_alert_id = alert_id.split("/")[-1]
+        short_case_id = _extract_case_id(case_id)
+        short_alert_id = _extract_alert_id(alert_id)
 
         # 1. Inspect alert details to resolve alertGroupIdentifier for fetchAlertGroupEvents
         alert_detail = await get_case_alert(
@@ -582,16 +599,22 @@ async def list_involved_events(
     )
 
 
-def _extract_case_id(case_id: str) -> str:
-    if "/cases/" in case_id:
-        return case_id.split("/cases/")[-1].split("/")[0]
-    return str(case_id)
+def _extract_case_id(case_id: str, instance_id: str | None = None) -> str:
+    return _extract_and_validate_path_segment(
+        case_id,
+        collection="cases",
+        field_name="case_id",
+        instance_id=instance_id,
+    )
 
 
-def _extract_alert_id(alert_id: str) -> str:
-    if "/caseAlerts/" in alert_id:
-        return alert_id.split("/caseAlerts/")[-1].split("/")[0]
-    return str(alert_id)
+def _extract_alert_id(alert_id: str, instance_id: str | None = None) -> str:
+    return _extract_and_validate_path_segment(
+        alert_id,
+        collection="caseAlerts",
+        field_name="alert_id",
+        instance_id=instance_id,
+    )
 
 
 @server.tool()

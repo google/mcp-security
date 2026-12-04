@@ -17,6 +17,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _extract_and_validate_path_segment
 
 logger = logging.getLogger("secops-mcp")
 
@@ -58,10 +59,18 @@ async def get_involved_entity(
         if not case_id or not alert_id or not involved_entity_id:
             return {"error": "case_id, alert_id, and involved_entity_id parameters are all required"}
 
+        short_case_id = _extract_and_validate_path_segment(
+            case_id, collection="cases", field_name="case_id"
+        )
+        short_alert_id = _extract_and_validate_path_segment(
+            alert_id, collection="caseAlerts", field_name="alert_id"
+        )
+        short_entity_id = _extract_and_validate_path_segment(
+            involved_entity_id,
+            collection="involvedEntities",
+            field_name="involved_entity_id",
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
-        short_alert_id = alert_id.split("/")[-1]
-        short_entity_id = involved_entity_id.split("/")[-1]
 
         url = (
             f"{_get_base_endpoint(chronicle, 'v1alpha')}/cases/{short_case_id}/caseAlerts/"
@@ -109,9 +118,20 @@ async def list_involved_entities(
         if not case_id:
             return {"error": "case_id parameter is required"}
 
+        short_case_id = _extract_and_validate_path_segment(
+            case_id, collection="cases", field_name="case_id"
+        )
+        short_alert_id = (
+            _extract_and_validate_path_segment(
+                alert_id,
+                collection="caseAlerts",
+                field_name="alert_id",
+                allow_wildcard=True,
+            )
+            if alert_id
+            else "-"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
-        short_alert_id = alert_id.split("/")[-1] if alert_id else "-"
 
         url = f"{_get_base_endpoint(chronicle, 'v1alpha')}/cases/{short_case_id}/caseAlerts/{short_alert_id}/involvedEntities"
         params: Dict[str, Any] = {"pageSize": page_size}
@@ -155,8 +175,10 @@ async def get_entities_by_alert_group_identifiers(
         if not case_id or not alert_group_identifiers:
             return {"error": "Both case_id and alert_group_identifiers parameters are required"}
 
+        short_case_id = _extract_and_validate_path_segment(
+            case_id, collection="cases", field_name="case_id"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        short_case_id = case_id.split("/")[-1]
         # Uses wildcard caseAlerts/- collection per involved_entity.proto
         url = f"{_get_base_endpoint(chronicle, 'v1alpha')}/cases/{short_case_id}/caseAlerts/-/involvedEntities"
         group_filter = " OR ".join(f'alert_group_identifier="{gid}"' for gid in alert_group_identifiers)

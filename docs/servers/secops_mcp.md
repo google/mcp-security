@@ -836,6 +836,8 @@ The service account or user credentials need the following Chronicle roles:
         - `project_id` (optional): Google Cloud project ID (defaults to environment config).
         - `customer_id` (optional): Chronicle customer ID (defaults to environment config).
         - `region` (optional): Chronicle region (defaults to environment config or 'us').
+    - **Returns:** Dictionary containing investigation associations grouped by detection ID, with verdict and confidence information.
+
 ### Case Management Tools
 
 - **`list_cases(page_size=50, page_token=None, filter_query=None, order_by=None, project_id=None, customer_id=None, region=None)`**
