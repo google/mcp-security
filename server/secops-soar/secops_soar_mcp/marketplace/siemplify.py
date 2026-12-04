@@ -193,7 +193,7 @@ dict: A dictionary containing the result of the action execution.
     @mcp.tool()
     async def siemplify_create_or_update_entity_properties(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], entity_field: Annotated[str, Field(..., description="Field that has to be created or updated.")], field_value: Annotated[str, Field(..., description="Value that has to be set to the field.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """
-Create\Change properties for entities in an entity scope.
+Create\\Change properties for entities in an entity scope.
 
 Action Parameters: Entity Field: Required. The name of the entity field to create or update., Field Value: Required. The value to set for the specified entity field.
 
