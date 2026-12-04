@@ -391,7 +391,7 @@ The MCP server provides the following capabilities:
 16. **Watchlist Management**: Create, update, delete, and list watchlists for entity risk scoring
 17. **Investigation Management**: Manage cases and investigations, trigger investigations, and fetch associated investigations
 18. **Dashboard Management**: Create, update, duplicate, export/import native SIEM dashboards, manage charts and run dashboard (stats) queries, schedule dashboard reports, install Content Hub dashboards, inspect and copy legacy (Looker) dashboards, and manage legacy SOAR dashboards
-18. **UDM Search & Export**: Direct UDM querying, field value autocomplete, and CSV export
+19. **UDM Search & Export**: Direct UDM querying, field value autocomplete, and CSV export
 
 ### Example
 

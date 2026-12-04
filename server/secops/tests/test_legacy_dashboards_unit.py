@@ -157,3 +157,29 @@ async def test_error_path_returns_error_dict(chronicle_client, api_request):
     result = await get_legacy_dashboard("d1")
 
     assert result == {"error": "Error getting legacy dashboard: boom 403"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_id", ["../other", "d1?x=1", "d1#frag", "rules/ru_1"])
+async def test_legacy_dashboard_tools_reject_invalid_ids_before_client_init(bad_id):
+    with patch(f"{MODULE}.get_chronicle_client") as mock_client:
+        for coro in (
+            get_legacy_dashboard(bad_id),
+            delete_legacy_dashboard(bad_id),
+            copy_legacy_dashboard(bad_id, dashboard_type="DASHBOARD_TYPE_USER"),
+        ):
+            res = await coro
+            assert "error" in res
+            assert "Invalid dashboard_id format" in res["error"]
+    mock_client.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_legacy_dashboard_rejects_cross_instance_name(
+    chronicle_client, api_request
+):
+    other = "projects/other-proj/locations/us/instances/inst-1/dashboards/d1"
+    result = await get_legacy_dashboard(other)
+    assert "error" in result
+    assert "active Chronicle instance" in result["error"]
+    api_request.assert_not_called()

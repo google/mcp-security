@@ -22,7 +22,12 @@ import logging
 from typing import Any, Dict, List, Optional, Union
 
 from secops_mcp.server import get_chronicle_client, server
-from secops_mcp.utils import chronicle_api_request, parse_json_arg
+from secops_mcp.utils import (
+    _normalize_and_validate_resource_id,
+    _validate_canonical_instance_match,
+    chronicle_api_request,
+    parse_json_arg,
+)
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -40,22 +45,27 @@ def _compact(value: Any) -> Any:
     return value
 
 
-def _resource_id(value: str) -> str:
-    """Return the last path segment of a resource name or a bare ID."""
-    return value.rstrip("/").rsplit("/", 1)[-1] if "/" in value else value
+def _resource_id(value: str, *, collection: str, field_name: str) -> str:
+    """Validate and return the bare resource ID under ``collection``."""
+    return _normalize_and_validate_resource_id(
+        value, collection=collection, field_name=field_name
+    )
 
 
 def _dashboard_name(chronicle: Any, dashboard: str) -> str:
-    """Return the bare native dashboard ID expected in ``dashboard.name``.
+    """Return the validated bare native dashboard ID expected in ``dashboard.name``.
 
     The scheduled-report backend stores and resolves ``dashboard.name`` as the
     bare dashboard ID (verified live: a full
     ``projects/.../nativeDashboards/{id}`` name fails with ``INTERNAL: failed
-    to fetch native dashboard details``), so full names are reduced to their
-    last path segment.
+    to fetch native dashboard details``), so full names are validated and
+    reduced to their last path segment.
     """
-    del chronicle  # kept for signature stability; no expansion needed
-    return _resource_id(dashboard)
+    bare_id = _resource_id(
+        dashboard, collection="nativeDashboards", field_name="dashboard_id"
+    )
+    _validate_canonical_instance_match(dashboard, chronicle, "dashboard_id")
+    return bare_id
 
 
 def _merge(base: Dict[str, Any], extra: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -187,9 +197,14 @@ async def get_dashboard_scheduled_report(
         - `trigger_instant_dashboard_report` to send it now
     """
     try:
-        rid = _resource_id(report_id)
+        rid = _resource_id(
+            report_id,
+            collection="dashboardScheduledReports",
+            field_name="report_id",
+        )
         logger.info("Getting dashboard scheduled report %s", rid)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(report_id, chronicle, "report_id")
         return chronicle_api_request(chronicle, "GET", f"{_SCHEDULED_REPORTS}/{rid}")
     except Exception as e:
         logger.error("Error getting dashboard scheduled report: %s", e, exc_info=True)
@@ -271,6 +286,11 @@ async def create_dashboard_scheduled_report(
         - `list_dashboard_scheduled_reports` to confirm it is ACTIVE
     """
     try:
+        _resource_id(
+            dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
         logger.info("Creating dashboard scheduled report %s", display_name)
         chronicle = get_chronicle_client(project_id, customer_id, region)
         recipient_list = parse_json_arg(recipients, "recipients")
@@ -374,9 +394,20 @@ async def update_dashboard_scheduled_report(
         - `get_dashboard_scheduled_report` to confirm the change
     """
     try:
-        rid = _resource_id(report_id)
+        rid = _resource_id(
+            report_id,
+            collection="dashboardScheduledReports",
+            field_name="report_id",
+        )
+        if dashboard_id is not None:
+            _resource_id(
+                dashboard_id,
+                collection="nativeDashboards",
+                field_name="dashboard_id",
+            )
         logger.info("Updating dashboard scheduled report %s", rid)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(report_id, chronicle, "report_id")
         recipient_list = parse_json_arg(recipients, "recipients")
         extra = parse_json_arg(scheduled_report, "scheduled_report")
 
@@ -471,9 +502,14 @@ async def delete_dashboard_scheduled_report(
         - `list_dashboard_scheduled_reports` to confirm removal
     """
     try:
-        rid = _resource_id(report_id)
+        rid = _resource_id(
+            report_id,
+            collection="dashboardScheduledReports",
+            field_name="report_id",
+        )
         logger.info("Deleting dashboard scheduled report %s", rid)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(report_id, chronicle, "report_id")
         chronicle_api_request(chronicle, "DELETE", f"{_SCHEDULED_REPORTS}/{rid}")
         return {"deleted": True, "report_id": rid}
     except Exception as e:
@@ -526,9 +562,14 @@ async def fetch_dashboard_scheduled_report_history(
         - `trigger_instant_dashboard_report` to retry delivery now
     """
     try:
-        rid = _resource_id(report_id)
+        rid = _resource_id(
+            report_id,
+            collection="dashboardScheduledReports",
+            field_name="report_id",
+        )
         logger.info("Fetching history for dashboard scheduled report %s", rid)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(report_id, chronicle, "report_id")
         return chronicle_api_request(
             chronicle,
             "GET",
@@ -578,9 +619,14 @@ async def duplicate_dashboard_scheduled_report(
         - `update_dashboard_scheduled_report` on the returned `name`
     """
     try:
-        rid = _resource_id(report_id)
+        rid = _resource_id(
+            report_id,
+            collection="dashboardScheduledReports",
+            field_name="report_id",
+        )
         logger.info("Duplicating dashboard scheduled report %s", rid)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(report_id, chronicle, "report_id")
         return chronicle_api_request(
             chronicle, "POST", f"{_SCHEDULED_REPORTS}/{rid}:duplicate", json_body={}
         )
@@ -626,9 +672,14 @@ async def trigger_instant_dashboard_report(
         - `fetch_dashboard_scheduled_report_history` to see the run result
     """
     try:
-        rid = _resource_id(report_id)
+        rid = _resource_id(
+            report_id,
+            collection="dashboardScheduledReports",
+            field_name="report_id",
+        )
         logger.info("Triggering instant dashboard report %s", rid)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(report_id, chronicle, "report_id")
         return chronicle_api_request(
             chronicle, "POST", f"{_SCHEDULED_REPORTS}/{rid}:trigger", json_body={}
         )
@@ -745,9 +796,16 @@ async def get_featured_content_dashboard(
         - `install_featured_content_dashboard` to install it
     """
     try:
-        fid = _resource_id(featured_dashboard_id)
+        fid = _resource_id(
+            featured_dashboard_id,
+            collection="contentHub/featuredContentNativeDashboards",
+            field_name="featured_dashboard_id",
+        )
         logger.info("Getting featured content dashboard %s", fid)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(
+            featured_dashboard_id, chronicle, "featured_dashboard_id"
+        )
         return chronicle_api_request(chronicle, "GET", f"{_FEATURED_DASHBOARDS}/{fid}")
     except Exception as e:
         logger.error("Error getting featured content dashboard: %s", e, exc_info=True)
@@ -801,9 +859,16 @@ async def install_featured_content_dashboard(
         - `create_dashboard_scheduled_report` to email it on a schedule
     """
     try:
-        fid = _resource_id(featured_dashboard_id)
+        fid = _resource_id(
+            featured_dashboard_id,
+            collection="contentHub/featuredContentNativeDashboards",
+            field_name="featured_dashboard_id",
+        )
         logger.info("Installing featured content dashboard %s", fid)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(
+            featured_dashboard_id, chronicle, "featured_dashboard_id"
+        )
         overrides = parse_json_arg(featured_dashboard, "featured_dashboard")
         body = _compact({"featuredContentNativeDashboard": overrides})
         return chronicle_api_request(

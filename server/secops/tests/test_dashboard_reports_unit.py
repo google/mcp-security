@@ -19,7 +19,7 @@ import pytest
 
 from secops_mcp.tools import dashboard_reports as dr
 
-INSTANCE = "projects/p/locations/us/instances/i"
+INSTANCE = "projects/p1/locations/us/instances/i1"
 REPORTS = "/dashboardScheduledReports"
 FEATURED = "/contentHub/featuredContentNativeDashboards"
 
@@ -270,4 +270,31 @@ async def test_invalid_json_arg_returns_error_dict(api):
     )
     assert "error" in result
     assert "recipients must be valid JSON" in result["error"]
+    api.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_id", ["../other", "r1?a=b", "r1#x", "rules/ru_1"])
+async def test_report_and_featured_tools_reject_invalid_ids_before_client_init(bad_id):
+    with patch(
+        "secops_mcp.tools.dashboard_reports.get_chronicle_client"
+    ) as mock_client:
+        for coro in (
+            dr.get_dashboard_scheduled_report(report_id=bad_id),
+            dr.delete_dashboard_scheduled_report(report_id=bad_id),
+            dr.get_featured_content_dashboard(featured_dashboard_id=bad_id),
+            dr.install_featured_content_dashboard(featured_dashboard_id=bad_id),
+        ):
+            res = await coro
+            assert "error" in res
+            assert "Invalid " in res["error"]
+    mock_client.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_report_tools_reject_cross_instance_canonical_name(api):
+    other = "projects/other-proj/locations/us/instances/i1/dashboardScheduledReports/r1"
+    res = await dr.get_dashboard_scheduled_report(report_id=other)
+    assert "error" in res
+    assert "active Chronicle instance" in res["error"]
     api.assert_not_called()

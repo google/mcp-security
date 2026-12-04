@@ -24,7 +24,12 @@ import logging
 from typing import Any, Dict, Optional, Union
 
 from secops_mcp.server import get_chronicle_client, server
-from secops_mcp.utils import chronicle_api_request, parse_json_arg
+from secops_mcp.utils import (
+    _normalize_and_validate_resource_id,
+    _validate_canonical_instance_match,
+    chronicle_api_request,
+    parse_json_arg,
+)
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -38,15 +43,17 @@ def _compact(d: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _dashboard_id(value: str) -> str:
-    """Return the bare dashboard ID from an ID or a full resource name."""
-    return value.rsplit("/", 1)[-1] if "/" in value else value
+    """Validate and return the bare dashboard ID from an ID or resource name."""
+    return _normalize_and_validate_resource_id(
+        value, collection="dashboards", field_name="dashboard_id"
+    )
 
 
 def _dashboard_name(chronicle: Any, value: str) -> str:
-    """Return the full ``.../dashboards/{id}`` resource name."""
-    if value.startswith("projects/"):
-        return value
-    return f"{chronicle.instance_id}{_DASHBOARDS_PATH}/{_dashboard_id(value)}"
+    """Validate and return the full ``.../dashboards/{id}`` resource name."""
+    bare_id = _dashboard_id(value)
+    _validate_canonical_instance_match(value, chronicle, "dashboard_id")
+    return f"{chronicle.instance_id}{_DASHBOARDS_PATH}/{bare_id}"
 
 
 def _build_dashboard_resource(
@@ -118,12 +125,14 @@ async def get_legacy_dashboard(
         - ``copy_legacy_dashboard`` to make an editable copy
     """
     try:
-        logger.info("Getting legacy dashboard %s", dashboard_id)
+        bare_id = _dashboard_id(dashboard_id)
+        logger.info("Getting legacy dashboard %s", bare_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(dashboard_id, chronicle, "dashboard_id")
         return chronicle_api_request(
             chronicle,
             "GET",
-            f"{_DASHBOARDS_PATH}/{_dashboard_id(dashboard_id)}",
+            f"{_DASHBOARDS_PATH}/{bare_id}",
             params={"view": view},
         )
     except Exception as e:
@@ -239,9 +248,10 @@ async def delete_legacy_dashboard(
         - ``list_legacy_dashboards`` to confirm removal
     """
     try:
-        logger.info("Deleting legacy dashboard %s", dashboard_id)
-        chronicle = get_chronicle_client(project_id, customer_id, region)
         bare_id = _dashboard_id(dashboard_id)
+        logger.info("Deleting legacy dashboard %s", bare_id)
+        chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(dashboard_id, chronicle, "dashboard_id")
         chronicle_api_request(
             chronicle, "DELETE", f"{_DASHBOARDS_PATH}/{bare_id}"
         )
@@ -309,8 +319,10 @@ async def copy_legacy_dashboard(
         - ``get_legacy_dashboard`` on the new dashboard's ``name``
     """
     try:
-        logger.info("Copying legacy dashboard %s", dashboard_id)
+        bare_id = _dashboard_id(dashboard_id)
+        logger.info("Copying legacy dashboard %s", bare_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(dashboard_id, chronicle, "dashboard_id")
         dest_dashboard = _build_dashboard_resource(
             destination, display_name, dashboard_type, None, default_dashboard
         )
@@ -328,7 +340,7 @@ async def copy_legacy_dashboard(
         return chronicle_api_request(
             chronicle,
             "POST",
-            f"{_DASHBOARDS_PATH}/{_dashboard_id(dashboard_id)}:copy",
+            f"{_DASHBOARDS_PATH}/{bare_id}:copy",
             json_body=body,
         )
     except Exception as e:

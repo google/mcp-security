@@ -23,7 +23,7 @@ from secops_mcp.utils import (
     parse_json_arg,
 )
 
-INSTANCE = "projects/p/locations/us/instances/abc"
+INSTANCE = "projects/p1/locations/us/instances/abc"
 
 
 def _client(base_url):
@@ -126,3 +126,76 @@ def test_parse_json_arg_accepts_native_and_string_forms(value, expected):
 def test_parse_json_arg_rejects_invalid_json():
     with pytest.raises(ValueError, match="x must be valid JSON"):
         parse_json_arg("{not json", "x")
+
+
+@pytest.mark.parametrize(
+    "bad_path",
+    [
+        "//example.com/nativeDashboards",
+        "/nativeDashboards//d1",
+        "/nativeDashboards/../rules/ru_1",
+        "/nativeDashboards/..",
+        "/nativeDashboards/.",
+        "/nativeDashboards/%2e%2e/rules",
+        "/nativeDashboards/%252e%252e/rules",
+        "/nativeDashboards/d1?filter=all",
+        "/nativeDashboards/d1#section",
+        "/nativeDashboards/d1\\other",
+        "/nativeDashboards/d1\r\nX-Test: 1",
+        "/nativeDashboards/d1\x00",
+        "/nativeDashboards/d1 with space",
+        "projects/other-proj/locations/us/instances/abc/dashboardCharts/c1",
+        "projects/p1/locations/europe/instances/abc/dashboardCharts/c1",
+        "projects/p1/locations/us/instances/other/dashboardCharts/c1",
+    ],
+)
+def test_chronicle_api_request_rejects_unsafe_paths(bad_path):
+    client = _client("https://us-chronicle.googleapis.com/v1alpha")
+    with pytest.raises(ValueError):
+        chronicle_api_request(client, "GET", bad_path)
+    client.session.request.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "bad_base_url",
+    [
+        "http://us-chronicle.googleapis.com/v1alpha",
+        "https://example.com/v1alpha",
+        "https://us-chronicle.googleapis.com.example.com/v1alpha",
+        "https://us-chronicle.googleapis.com:8443/v1alpha",
+        "https://user@us-chronicle.googleapis.com/v1alpha",
+        "https://dev-chronicle.googleapis.com/v1alpha",
+        "https://staging-chronicle.googleapis.com/v1alpha",
+        "https://us-chronicle.googleapis.com/v1alpha?x=1",
+        "https://us-chronicle.googleapis.com/v1alpha#frag",
+    ],
+)
+def test_chronicle_api_request_rejects_invalid_base_url(bad_base_url):
+    client = _client(bad_base_url)
+    with pytest.raises(ValueError):
+        chronicle_api_request(client, "GET", "/nativeDashboards")
+    client.session.request.assert_not_called()
+
+
+def test_chronicle_api_request_rejects_region_mismatch_and_invalid_api_version():
+    client = _client("https://europe-chronicle.googleapis.com/v1alpha")
+    client.region = "us"
+    with pytest.raises(ValueError, match="does not match client region"):
+        chronicle_api_request(client, "GET", "/nativeDashboards")
+
+    client_ok = _client("https://us-chronicle.googleapis.com/v1alpha")
+    client_ok.region = "us"
+    with pytest.raises(ValueError, match="Invalid Chronicle API version"):
+        chronicle_api_request(
+            client_ok, "GET", "/nativeDashboards", api_version="v2"
+        )
+    client_ok.session.request.assert_not_called()
+
+
+def test_instance_base_url_allows_regional_rep_endpoint():
+    client = _client("https://chronicle.us.rep.googleapis.com/v1alpha")
+    client.region = "us"
+    assert (
+        instance_base_url(client, "v1")
+        == f"https://chronicle.us.rep.googleapis.com/v1/{INSTANCE}"
+    )

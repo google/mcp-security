@@ -22,7 +22,12 @@ import logging
 from typing import Any, Dict, List, Optional, Union
 
 from secops_mcp.server import get_chronicle_client, server
-from secops_mcp.utils import chronicle_api_request, parse_json_arg
+from secops_mcp.utils import (
+    _normalize_and_validate_resource_id,
+    _validate_canonical_instance_match,
+    chronicle_api_request,
+    parse_json_arg,
+)
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -37,16 +42,20 @@ def _compact(d: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in d.items() if v is not None}
 
 
-def _short_id(value: str) -> str:
-    """Return the last path segment of a resource name (or the value as-is)."""
-    return value.rsplit("/", 1)[-1] if "/" in value else value
+def _short_id(value: str, *, collection: str, field_name: str) -> str:
+    """Validate and return the bare resource ID under ``collection``."""
+    return _normalize_and_validate_resource_id(
+        value, collection=collection, field_name=field_name
+    )
 
 
-def _full_name(chronicle: Any, collection: str, value: str) -> str:
-    """Return a full resource name for a bare ID under ``collection``."""
-    if value.startswith("projects/"):
-        return value
-    return f"{chronicle.instance_id}/{collection}/{_short_id(value)}"
+def _full_name(
+    chronicle: Any, collection: str, value: str, field_name: str
+) -> str:
+    """Validate and return a full resource name under the active instance."""
+    bare_id = _short_id(value, collection=collection, field_name=field_name)
+    _validate_canonical_instance_match(value, chronicle, field_name)
+    return f"{chronicle.instance_id}/{collection}/{bare_id}"
 
 
 def _query_input(
@@ -172,9 +181,17 @@ async def get_dashboard(
         - `execute_dashboard_query` to re-run a chart's query ad hoc
     """
     try:
-        dashboard_id = _short_id(dashboard_id)
+        raw_dashboard_id = dashboard_id
+        dashboard_id = _short_id(
+            raw_dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
         logger.info("Getting dashboard %s", dashboard_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(
+            raw_dashboard_id, chronicle, "dashboard_id"
+        )
         return chronicle_api_request(
             chronicle,
             "GET",
@@ -315,9 +332,17 @@ async def update_dashboard(
         - `get_dashboard` with the FULL view to confirm changes
     """
     try:
-        dashboard_id = _short_id(dashboard_id)
+        raw_dashboard_id = dashboard_id
+        dashboard_id = _short_id(
+            raw_dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
         logger.info("Updating dashboard %s", dashboard_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(
+            raw_dashboard_id, chronicle, "dashboard_id"
+        )
         filters = parse_json_arg(filters, "filters")
         extra = parse_json_arg(dashboard, "dashboard") or {}
         body: Dict[str, Any] = _compact(
@@ -399,9 +424,17 @@ async def duplicate_dashboard(
         - `list_dashboard_charts` filtered to the new dashboard
     """
     try:
-        dashboard_id = _short_id(dashboard_id)
+        raw_dashboard_id = dashboard_id
+        dashboard_id = _short_id(
+            raw_dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
         logger.info("Duplicating dashboard %s as %s", dashboard_id, display_name)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(
+            raw_dashboard_id, chronicle, "dashboard_id"
+        )
         extra = parse_json_arg(dashboard, "dashboard") or {}
         native = _compact(
             {
@@ -459,9 +492,17 @@ async def delete_dashboard(
         - `list_dashboards` to confirm removal
     """
     try:
-        dashboard_id = _short_id(dashboard_id)
+        raw_dashboard_id = dashboard_id
+        dashboard_id = _short_id(
+            raw_dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
         logger.info("Deleting dashboard %s", dashboard_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(
+            raw_dashboard_id, chronicle, "dashboard_id"
+        )
         result = chronicle_api_request(
             chronicle, "DELETE", f"{_DASHBOARDS}/{dashboard_id}"
         )
@@ -557,9 +598,17 @@ async def add_dashboard_chart(
         - `edit_dashboard_chart` to tweak the query or visualization
     """
     try:
-        dashboard_id = _short_id(dashboard_id)
+        raw_dashboard_id = dashboard_id
+        dashboard_id = _short_id(
+            raw_dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
         logger.info("Adding chart %s to dashboard %s", display_name, dashboard_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(
+            raw_dashboard_id, chronicle, "dashboard_id"
+        )
         chart_extra = parse_json_arg(chart, "chart") or {}
         query_extra = parse_json_arg(dashboard_query, "dashboard_query") or {}
         layout_extra = parse_json_arg(chart_layout, "chart_layout") or {}
@@ -694,21 +743,32 @@ async def edit_dashboard_chart(
         - `execute_dashboard_query` to preview the new results
     """
     try:
-        dashboard_id = _short_id(dashboard_id)
-        logger.info("Editing chart %s on dashboard %s", chart_id, dashboard_id)
+        raw_dashboard_id = dashboard_id
+        dashboard_id = _short_id(
+            raw_dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
+        chart_short_id = _short_id(
+            chart_id, collection="dashboardCharts", field_name="chart_id"
+        )
+        logger.info("Editing chart %s on dashboard %s", chart_short_id, dashboard_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(
+            raw_dashboard_id, chronicle, "dashboard_id"
+        )
         chart_extra = parse_json_arg(chart, "chart") or {}
         query_extra = parse_json_arg(dashboard_query, "dashboard_query") or {}
         visualization = parse_json_arg(visualization, "visualization")
         language_features = parse_json_arg(language_features, "language_features")
-        chart_name = _full_name(chronicle, "dashboardCharts", chart_id)
+        chart_name = _full_name(chronicle, "dashboardCharts", chart_id, "chart_id")
 
         current: Dict[str, Any] = {}
         if not (etag or chart_extra.get("etag")) or (
             (query or query_extra) and not query_extra.get("name")
         ):
             current = chronicle_api_request(
-                chronicle, "GET", f"{_CHARTS}/{_short_id(chart_id)}"
+                chronicle, "GET", f"{_CHARTS}/{chart_short_id}"
             )
 
         chart_body: Dict[str, Any] = _compact(
@@ -733,8 +793,16 @@ async def edit_dashboard_chart(
         if list(query_body) == ["name"]:
             query_body = {}
         elif query_body and query_body.get("name") and not query_body.get("etag"):
+            query_short_id = _short_id(
+                query_body["name"],
+                collection="dashboardQueries",
+                field_name="query_id",
+            )
+            _validate_canonical_instance_match(
+                query_body["name"], chronicle, "query_id"
+            )
             saved_query = chronicle_api_request(
-                chronicle, "GET", f"{_QUERIES}/{_short_id(query_body['name'])}"
+                chronicle, "GET", f"{_QUERIES}/{query_short_id}"
             )
             if saved_query.get("etag"):
                 query_body["etag"] = saved_query["etag"]
@@ -797,10 +865,23 @@ async def remove_dashboard_chart(
         - `get_dashboard` to verify the layout
     """
     try:
-        dashboard_id = _short_id(dashboard_id)
+        raw_dashboard_id = dashboard_id
+        dashboard_id = _short_id(
+            raw_dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
+        _short_id(chart_id, collection="dashboardCharts", field_name="chart_id")
         logger.info("Removing chart %s from dashboard %s", chart_id, dashboard_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        body = {"dashboardChart": _full_name(chronicle, "dashboardCharts", chart_id)}
+        _validate_canonical_instance_match(
+            raw_dashboard_id, chronicle, "dashboard_id"
+        )
+        body = {
+            "dashboardChart": _full_name(
+                chronicle, "dashboardCharts", chart_id, "chart_id"
+            )
+        }
         return chronicle_api_request(
             chronicle,
             "POST",
@@ -855,10 +936,23 @@ async def duplicate_dashboard_chart(
         - `edit_dashboard_chart` on the returned `dashboardChart.name`
     """
     try:
-        dashboard_id = _short_id(dashboard_id)
+        raw_dashboard_id = dashboard_id
+        dashboard_id = _short_id(
+            raw_dashboard_id,
+            collection="nativeDashboards",
+            field_name="dashboard_id",
+        )
+        _short_id(chart_id, collection="dashboardCharts", field_name="chart_id")
         logger.info("Duplicating chart %s on dashboard %s", chart_id, dashboard_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        body = {"dashboardChart": _full_name(chronicle, "dashboardCharts", chart_id)}
+        _validate_canonical_instance_match(
+            raw_dashboard_id, chronicle, "dashboard_id"
+        )
+        body = {
+            "dashboardChart": _full_name(
+                chronicle, "dashboardCharts", chart_id, "chart_id"
+            )
+        }
         return chronicle_api_request(
             chronicle,
             "POST",
@@ -915,12 +1009,17 @@ async def export_dashboards(
     """
     try:
         logger.info("Exporting dashboards")
-        chronicle = get_chronicle_client(project_id, customer_id, region)
         if isinstance(dashboard_ids, str) and not dashboard_ids.lstrip().startswith("["):
             ids: List[str] = [dashboard_ids]
         else:
             ids = parse_json_arg(dashboard_ids, "dashboard_ids") or []
-        names = [_full_name(chronicle, "nativeDashboards", i) for i in ids]
+        for item in ids:
+            _short_id(item, collection="nativeDashboards", field_name="dashboard_id")
+        chronicle = get_chronicle_client(project_id, customer_id, region)
+        names = [
+            _full_name(chronicle, "nativeDashboards", i, "dashboard_id")
+            for i in ids
+        ]
         return chronicle_api_request(
             chronicle, "POST", f"{_DASHBOARDS}:export", json_body={"names": names}
         )
@@ -1061,6 +1160,8 @@ async def execute_dashboard_query(
         - `search_security_events` to drill into underlying events
     """
     try:
+        if query_id:
+            _short_id(query_id, collection="dashboardQueries", field_name="query_id")
         logger.info("Executing dashboard query")
         chronicle = get_chronicle_client(project_id, customer_id, region)
         filters = parse_json_arg(filters, "filters")
@@ -1069,7 +1170,9 @@ async def execute_dashboard_query(
             time_unit, start_time_val = "DAY", 1
         query_obj: Dict[str, Any] = _compact(
             {
-                "name": _full_name(chronicle, "dashboardQueries", query_id)
+                "name": _full_name(
+                    chronicle, "dashboardQueries", query_id, "query_id"
+                )
                 if query_id
                 else None,
                 "query": query,
@@ -1130,9 +1233,13 @@ async def get_dashboard_query(
         - `execute_dashboard_query` with `query_id` to run it
     """
     try:
-        query_id = _short_id(query_id)
+        raw_query_id = query_id
+        query_id = _short_id(
+            raw_query_id, collection="dashboardQueries", field_name="query_id"
+        )
         logger.info("Getting dashboard query %s", query_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(raw_query_id, chronicle, "query_id")
         return chronicle_api_request(chronicle, "GET", f"{_QUERIES}/{query_id}")
     except Exception as e:
         logger.error("Error getting dashboard query %s: %s", query_id, e, exc_info=True)
@@ -1173,9 +1280,13 @@ async def get_dashboard_chart(
         - `get_dashboard_query` on `chartDatasource.dashboardQuery`
     """
     try:
-        chart_id = _short_id(chart_id)
+        raw_chart_id = chart_id
+        chart_id = _short_id(
+            raw_chart_id, collection="dashboardCharts", field_name="chart_id"
+        )
         logger.info("Getting dashboard chart %s", chart_id)
         chronicle = get_chronicle_client(project_id, customer_id, region)
+        _validate_canonical_instance_match(raw_chart_id, chronicle, "chart_id")
         return chronicle_api_request(chronicle, "GET", f"{_CHARTS}/{chart_id}")
     except Exception as e:
         logger.error("Error getting dashboard chart %s: %s", chart_id, e, exc_info=True)
@@ -1276,12 +1387,16 @@ async def batch_get_dashboard_charts(
     """
     try:
         logger.info("Batch getting dashboard charts")
-        chronicle = get_chronicle_client(project_id, customer_id, region)
         if isinstance(chart_ids, str) and not chart_ids.lstrip().startswith("["):
             ids: List[str] = [chart_ids]
         else:
             ids = parse_json_arg(chart_ids, "chart_ids") or []
-        names = [_full_name(chronicle, "dashboardCharts", i) for i in ids]
+        for item in ids:
+            _short_id(item, collection="dashboardCharts", field_name="chart_id")
+        chronicle = get_chronicle_client(project_id, customer_id, region)
+        names = [
+            _full_name(chronicle, "dashboardCharts", i, "chart_id") for i in ids
+        ]
         result = chronicle_api_request(
             chronicle, "GET", f"{_CHARTS}:batchGet", params={"names": names}
         )

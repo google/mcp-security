@@ -21,7 +21,7 @@ import pytest
 from secops_mcp.tools import dashboard_management as dm
 
 MODULE = "secops_mcp.tools.dashboard_management"
-INSTANCE = "projects/p/locations/us/instances/c"
+INSTANCE = "projects/p1/locations/us/instances/c1"
 
 
 @pytest.fixture
@@ -424,4 +424,42 @@ async def test_invalid_json_string_returns_error(api):
     result = await dm.create_dashboard("SOC", filters="{not json")
     assert "error" in result
     assert "filters must be valid JSON" in result["error"]
+    api.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "bad_id",
+    [
+        "../rules/ru_1",
+        "d1?filter=all",
+        "d1#frag",
+        "d1%2f..%2frules",
+        "rules/ru_1",
+        f"{INSTANCE}/rules/ru_1",
+        "d1\n",
+    ],
+)
+async def test_dashboard_tools_reject_invalid_ids_before_client_init(bad_id):
+    with patch(f"{MODULE}.get_chronicle_client") as mock_client:
+        for coro in (
+            dm.get_dashboard(bad_id),
+            dm.delete_dashboard(bad_id),
+            dm.get_dashboard_chart(bad_id),
+            dm.get_dashboard_query(bad_id),
+            dm.export_dashboards([bad_id]),
+            dm.batch_get_dashboard_charts([bad_id]),
+        ):
+            res = await coro
+            assert "error" in res
+            assert "Invalid " in res["error"]
+    mock_client.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_tools_reject_cross_instance_canonical_names(api):
+    other = "projects/other-proj/locations/us/instances/c1/nativeDashboards/d1"
+    res = await dm.get_dashboard(other)
+    assert "error" in res
+    assert "active Chronicle instance" in res["error"]
     api.assert_not_called()
