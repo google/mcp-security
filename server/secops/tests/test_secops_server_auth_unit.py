@@ -25,14 +25,18 @@ if server_secops_dir not in sys.path:
     sys.path.append(server_secops_dir)
 
 # Mock secops if not installed
-if "secops" not in sys.modules:
+try:
+    import secops  # noqa: F401
+except ImportError:
     mock_secops = MagicMock()
     sys.modules["secops"] = mock_secops
     sys.modules["secops.chronicle"] = MagicMock()
     sys.modules["secops.exceptions"] = MagicMock()
 
 # Mock mcp if not installed
-if "mcp.server.fastmcp" not in sys.modules:
+try:
+    import mcp.server.fastmcp  # noqa: F401
+except ImportError:
     mock_mcp = MagicMock()
     sys.modules["mcp"] = mock_mcp
     sys.modules["mcp.server"] = MagicMock()
@@ -49,6 +53,10 @@ if "mcp.server.fastmcp" not in sys.modules:
 
 import secops_mcp.server as secops_server
 
+TEST_PROJECT_ID = "test-proj"
+TEST_CUSTOMER_ID = "a1b2c3d4-e5f6-4321-abcd-ef1234567890"
+TEST_REGION = "us"
+
 
 @patch.dict(os.environ, {}, clear=True)
 def test_get_chronicle_client_default_adc():
@@ -58,13 +66,17 @@ def test_get_chronicle_client_default_adc():
         mock_secops_client.return_value = mock_instance
 
         client = secops_server.get_chronicle_client(
-            project_id="test-proj", customer_id="test-cust", region="us"
+            project_id=TEST_PROJECT_ID,
+            customer_id=TEST_CUSTOMER_ID,
+            region=TEST_REGION,
         )
         assert client is not None
 
         mock_secops_client.assert_called_once_with()
         mock_instance.chronicle.assert_called_once_with(
-            customer_id="test-cust", project_id="test-proj", region="us"
+            customer_id=TEST_CUSTOMER_ID,
+            project_id=TEST_PROJECT_ID,
+            region=TEST_REGION,
         )
 
 
@@ -76,7 +88,9 @@ def test_get_chronicle_client_secops_sa_path():
         mock_secops_client.return_value = mock_instance
 
         client = secops_server.get_chronicle_client(
-            project_id="test-proj", customer_id="test-cust", region="us"
+            project_id=TEST_PROJECT_ID,
+            customer_id=TEST_CUSTOMER_ID,
+            region=TEST_REGION,
         )
         assert client is not None
 
@@ -85,7 +99,11 @@ def test_get_chronicle_client_secops_sa_path():
         )
 
 
-@patch.dict(os.environ, {"GOOGLE_APPLICATION_CREDENTIALS": "/path/to/gac.json"}, clear=True)
+@patch.dict(
+    os.environ,
+    {"GOOGLE_APPLICATION_CREDENTIALS": "/path/to/gac.json"},
+    clear=True,
+)
 def test_get_chronicle_client_google_application_credentials_fallback():
     """Test get_chronicle_client falls back to GOOGLE_APPLICATION_CREDENTIALS."""
     with patch.object(secops_server, "SecOpsClient") as mock_secops_client:
@@ -93,7 +111,9 @@ def test_get_chronicle_client_google_application_credentials_fallback():
         mock_secops_client.return_value = mock_instance
 
         client = secops_server.get_chronicle_client(
-            project_id="test-proj", customer_id="test-cust", region="us"
+            project_id=TEST_PROJECT_ID,
+            customer_id=TEST_CUSTOMER_ID,
+            region=TEST_REGION,
         )
         assert client is not None
 
@@ -114,7 +134,9 @@ def test_get_chronicle_client_secops_impersonate_sa():
         mock_secops_client.return_value = mock_instance
 
         client = secops_server.get_chronicle_client(
-            project_id="test-proj", customer_id="test-cust", region="us"
+            project_id=TEST_PROJECT_ID,
+            customer_id=TEST_CUSTOMER_ID,
+            region=TEST_REGION,
         )
         assert client is not None
 
@@ -135,7 +157,9 @@ def test_get_chronicle_client_google_impersonate_sa_fallback():
         mock_secops_client.return_value = mock_instance
 
         client = secops_server.get_chronicle_client(
-            project_id="test-proj", customer_id="test-cust", region="us"
+            project_id=TEST_PROJECT_ID,
+            customer_id=TEST_CUSTOMER_ID,
+            region=TEST_REGION,
         )
         assert client is not None
 
@@ -159,7 +183,9 @@ def test_get_chronicle_client_chained_sa_and_impersonation():
         mock_secops_client.return_value = mock_instance
 
         client = secops_server.get_chronicle_client(
-            project_id="test-proj", customer_id="test-cust", region="us"
+            project_id=TEST_PROJECT_ID,
+            customer_id=TEST_CUSTOMER_ID,
+            region=TEST_REGION,
         )
         assert client is not None
 

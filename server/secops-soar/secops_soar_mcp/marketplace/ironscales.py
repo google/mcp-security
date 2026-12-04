@@ -16,16 +16,19 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the IronScales integration.
 
     @mcp.tool()
-    async def iron_scales_get_incident_mitigation_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], period: Annotated[List[str], Field(..., description="Specify the time period for which you would like to get incident mitigation details for.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def iron_scales_get_incident_mitigation_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], period: Annotated[list[str], Field(..., description="Specify the time period for which you would like to get incident mitigation details for.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """
 Get latest company mitigation details. Results are limited to the latest 1000 incidents, a message will appear displaying if the amount of incidents in the period is over this limit.
 
@@ -34,9 +37,9 @@ Action Parameters: Period: Specify the time period for which you would like to g
 Returns:
 dict: A dictionary containing the result of the action execution.
 """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -62,7 +65,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IronScales: {e}")
+            logger.error("Error fetching instance for IronScales: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -96,22 +99,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IronScales_Get Incident Mitigation Details for IronScales: {e}")
+                logger.error("Error executing action IronScales_Get Incident Mitigation Details for IronScales: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IronScales")
+            logger.warning("Warning: No active integration instance found for IronScales")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def iron_scales_get_mitigations_per_mailbox(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], incidents_i_ds: Annotated[str, Field(..., description="Provide a comma separated list of incident IDs to search for.")], max_pages_to_fetch: Annotated[str, Field(..., description="Specify the maximum number of pages you would like to fetch.")], period: Annotated[List[str], Field(default=None, description="Specify the time period for which you would like to get mitigations per mailbox for.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def iron_scales_get_mitigations_per_mailbox(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], incidents_i_ds: Annotated[str, Field(..., description="Provide a comma separated list of incident IDs to search for.")], max_pages_to_fetch: Annotated[str, Field(..., description="Specify the maximum number of pages you would like to fetch.")], period: Annotated[list[str] | None, Field(default=None, description="Specify the time period for which you would like to get mitigations per mailbox for.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get details of mitigations per mailbox.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -137,7 +140,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IronScales: {e}")
+            logger.error("Error fetching instance for IronScales: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -174,22 +177,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IronScales_Get Mitigations Per Mailbox for IronScales: {e}")
+                logger.error("Error executing action IronScales_Get Mitigations Per Mailbox for IronScales: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IronScales")
+            logger.warning("Warning: No active integration instance found for IronScales")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def iron_scales_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def iron_scales_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to the IronScales with parameters provided at the integration configuration page on the Marketplace tab.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -215,7 +218,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IronScales: {e}")
+            logger.error("Error fetching instance for IronScales: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -248,14 +251,14 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IronScales_Ping for IronScales: {e}")
+                logger.error("Error executing action IronScales_Ping for IronScales: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IronScales")
+            logger.warning("Warning: No active integration instance found for IronScales")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def iron_scales_get_incident_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], incidents_i_ds: Annotated[str, Field(..., description="Specify IDs of incidents to fetch details for.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def iron_scales_get_incident_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], incidents_i_ds: Annotated[str, Field(..., description="Specify IDs of incidents to fetch details for.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """
 Get full incident details from IronScales.
 
@@ -264,9 +267,9 @@ Action Parameters: Incidents IDs: Specify IDs of incidents to fetch details for.
 Returns:
 dict: A dictionary containing the result of the action execution.
 """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -292,7 +295,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IronScales: {e}")
+            logger.error("Error fetching instance for IronScales: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -326,14 +329,14 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IronScales_Get Incident Details for IronScales: {e}")
+                logger.error("Error executing action IronScales_Get Incident Details for IronScales: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IronScales")
+            logger.warning("Warning: No active integration instance found for IronScales")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def iron_scales_get_mitigation_impersonation_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], period: Annotated[List[str], Field(..., description="Specify the time period for which you would like to get mitigation impersonation details for.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def iron_scales_get_mitigation_impersonation_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], period: Annotated[list[str], Field(..., description="Specify the time period for which you would like to get mitigation impersonation details for.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """
 Get latest company impersonation incidents. Results are limited to the latest 1000 incidents, a message will appear displaying if the amount of incidents in the period is over this limit. Please note that the IDs returned here are of impersonation attempts, not incidents or reports, so searching these IDs in other endpoints will not return the expected incidents.
 
@@ -342,9 +345,9 @@ Action Parameters: Period: Specify the time period for which you would like to g
 Returns:
 dict: A dictionary containing the result of the action execution.
 """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -370,7 +373,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IronScales: {e}")
+            logger.error("Error fetching instance for IronScales: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -404,14 +407,14 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IronScales_Get Mitigation Impersonation Details for IronScales: {e}")
+                logger.error("Error executing action IronScales_Get Mitigation Impersonation Details for IronScales: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IronScales")
+            logger.warning("Warning: No active integration instance found for IronScales")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def iron_scales_classify_incident(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], incidents_i_ds: Annotated[str, Field(..., description="Specify IDs of incidents to classify.")], new_classification: Annotated[List[str], Field(..., description="Specify the new classification for these incidents. Note: For Phishing Attack classification enter \u201cAttack\u201d, for False positive: \u201cFalse Positive\u201d, for spam: \u201cSpam\u201d.")], classifying_user_email: Annotated[str, Field(..., description="Specify which user is performing the classification by providing his mail address. Note: This email address should be recognized by IronScales.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def iron_scales_classify_incident(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], incidents_i_ds: Annotated[str, Field(..., description="Specify IDs of incidents to classify.")], new_classification: Annotated[list[str], Field(..., description="Specify the new classification for these incidents. Note: For Phishing Attack classification enter \u201cAttack\u201d, for False positive: \u201cFalse Positive\u201d, for spam: \u201cSpam\u201d.")], classifying_user_email: Annotated[str, Field(..., description="Specify which user is performing the classification by providing his mail address. Note: This email address should be recognized by IronScales.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """
 Change incidents classification.
 
@@ -420,9 +423,9 @@ Action Parameters: Incidents IDs: Specify IDs of incidents to classify., New Cla
 Returns:
 dict: A dictionary containing the result of the action execution.
 """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -448,7 +451,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for IronScales: {e}")
+            logger.error("Error fetching instance for IronScales: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -484,8 +487,8 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action IronScales_Classify Incident for IronScales: {e}")
+                logger.error("Error executing action IronScales_Classify Incident for IronScales: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for IronScales")
+            logger.warning("Warning: No active integration instance found for IronScales")
             return {"Status": "Failed", "Message": "No active instance found."}
