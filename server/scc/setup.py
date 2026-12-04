@@ -20,6 +20,7 @@ setup(
     name="scc-mcp",
     version="0.2.0",
     py_modules=["scc_mcp"],
+    python_requires=">=3.11",
     install_requires=[
         "mcp[cli]>=1.4.1,<2.0",
         "google-cloud-securitycenter",

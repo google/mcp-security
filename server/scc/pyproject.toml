@@ -11,6 +11,9 @@ keywords = ["google", "security", "chronicle", "scc", "mcp"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Security",
 ]
 dependencies = [
@@ -30,6 +33,12 @@ Homepage = "https://github.com/google/mcp-security"
 Documentation = "https://github.com/google/mcp-security/tree/main/server/scc#readme"
 Repository = "https://github.com/google/mcp-security/tree/main/server/scc"
 Issues = "https://github.com/google/mcp-security/issues"
+
+[project.optional-dependencies]
+test = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0"
+]
 
 [project.scripts]
 scc_mcp = "scc_mcp:main"
