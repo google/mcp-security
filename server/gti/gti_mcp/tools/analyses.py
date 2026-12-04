@@ -11,16 +11,23 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import io
 import logging
 import os
+import pathlib
 import typing
 
 from mcp.server.fastmcp import Context
+from mcp.server.fastmcp.exceptions import ToolError as _ToolError
 import vt
 
 from .. import utils
 from ..server import server, vt_client
+from .files import (
+    _UPLOAD_DIR_ENV_VAR,
+    _BasenameFileReader,
+    _open_confined_upload_file,
+    _resolve_allowed_upload_dir,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -36,29 +43,9 @@ __all__ = [
 ]
 
 
-class _BasenameFileReader(io.IOBase):
-  """Streams a binary file while exposing only its basename on `.name`."""
-
-  def __init__(self, raw_file: typing.BinaryIO, basename: str):
-    self._raw = raw_file
-    self.name = basename
-
-  def read(self, size: int = -1) -> bytes:
-    return self._raw.read(size)
-
-  def readable(self) -> bool:
-    return True
-
-  def close(self) -> None:
-    try:
-      self._raw.close()
-    finally:
-      super().close()
-
-
 async def _post_reanalysis(
     client: vt.Client, endpoint: str, resource_label: str, resource_id: str
-) -> typing.Dict[str, typing.Any]:
+) -> dict[str, typing.Any]:
   """Triggers a POST reanalysis endpoint and returns the analysis descriptor."""
   try:
     response = await client.post_async(endpoint)
@@ -118,7 +105,7 @@ async def _post_reanalysis(
 
 def _serialize_analysis_descriptor(
     analysis: vt.Object,
-) -> typing.Dict[str, typing.Any]:
+) -> dict[str, typing.Any]:
   """Serializes a vt.Object analysis descriptor without empty attributes."""
   analysis_dict = analysis.to_dict()
   analysis_dict["id"] = analysis.id
@@ -127,62 +114,104 @@ def _serialize_analysis_descriptor(
   return utils.sanitize_response(analysis_dict)
 
 
-@server.tool()
 async def submit_file(
     file_path: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Upload a local file to Google Threat Intelligence / VirusTotal for scanning.
 
   Unlike `analyse_file`, this tool returns the queued analysis descriptor
   immediately without blocking on scan completion; pass the returned `id` to
   `get_analysis` to check progress and retrieve results.
 
-  WARNING: Standard VirusTotal file submissions are shared with the security
-  community. Confirm explicit authorization before uploading potentially
-  sensitive or proprietary files.
+  Requires the GTI_ALLOWED_UPLOAD_DIR environment variable to be set to an
+  allowed directory. Only regular files within this directory can be submitted.
+  Standard VirusTotal file submissions are shared with the security community.
+  Confirm explicit authorization before uploading potentially sensitive or
+  proprietary files.
 
   Args:
-    file_path (required): Path to the local file to upload and scan.
+    file_path (required): Path to the local file to upload and scan, relative to
+      or inside the allowed upload directory.
 
   Returns:
-    Analysis descriptor containing the `id` and `type` ("analysis").
+    Analysis descriptor containing the `id` and `type` ("analysis"), or an error
+    dictionary.
   """
-  resolved_path = os.path.expanduser(file_path)
-  if not os.path.isfile(resolved_path):
-    logger.warning("Cannot submit missing local file: %s", file_path)
-    return {"error": f"File not found: {file_path}"}
-
-  basename = os.path.basename(resolved_path)
   try:
-    async with vt_client(ctx) as client:
-      with open(resolved_path, "rb") as raw_file:
-        wrapped = _BasenameFileReader(raw_file, basename)
-        analysis = await client.scan_file_async(
-            file=wrapped, wait_for_completion=False
+    allowed_dir = _resolve_allowed_upload_dir()
+  except ValueError as err:
+    logger.error("Invalid %s configuration: %s", _UPLOAD_DIR_ENV_VAR, err)
+    return {
+        "error": (
+            f"Invalid {_UPLOAD_DIR_ENV_VAR} configuration; check server logs."
         )
-    return _serialize_analysis_descriptor(analysis)
-  except vt.error.APIError as err:
-    logger.warning(
-        "VirusTotal API error submitting file %s: %s - %s",
-        basename,
-        err.code,
-        err.message,
+    }
+
+  if allowed_dir is None:
+    return {
+        "error": (
+            "submit_file is disabled by default. Set the"
+            f" {_UPLOAD_DIR_ENV_VAR} environment variable to an absolute"
+            " directory path to enable file uploads."
+        )
+    }
+
+  raw_configured = os.getenv(_UPLOAD_DIR_ENV_VAR, "").strip()
+  configured_dir = (
+      pathlib.Path(raw_configured).expanduser() if raw_configured else None
+  )
+
+  try:
+    raw_file, safe_name = _open_confined_upload_file(
+        file_path, allowed_dir, configured_dir=configured_dir
     )
-    return {"error": f"VirusTotal API Error: {err.code} - {err.message}"}
+  except (ValueError, PermissionError) as err:
+    logger.error("Rejected upload attempt: %s", err)
+    return {"error": str(err)}
+  except FileNotFoundError:
+    logger.error("Upload target not found within %s", _UPLOAD_DIR_ENV_VAR)
+    return {"error": "File not found within GTI_ALLOWED_UPLOAD_DIR"}
   except OSError as err:
-    logger.error("OS error reading file %s: %s", basename, err, exc_info=True)
-    return {"error": f"Failed to read file '{file_path}': {err}"}
-  except Exception as err:  # pylint: disable=broad-exception-caught
-    logger.error(
-        "Unexpected error submitting file %s: %s", basename, err, exc_info=True
-    )
-    return {"error": f"Unexpected error submitting file: {err}"}
+    logger.error("OS error opening upload target: %s", err)
+    return {"error": "Failed to open file for upload"}
+
+  wrapped_reader = _BasenameFileReader(raw_file, safe_name)
+  try:
+    with wrapped_reader:
+      async with vt_client(ctx) as client:
+        try:
+          analysis = await client.scan_file_async(
+              file=wrapped_reader, wait_for_completion=False
+          )
+          logger.info("File %s submitted for analysis.", safe_name)
+          return _serialize_analysis_descriptor(analysis)
+        except vt.error.APIError as err:
+          logger.warning(
+              "VirusTotal API error submitting file %s: %s - %s",
+              safe_name,
+              err.code,
+              err.message,
+          )
+          return {"error": f"VirusTotal API Error: {err.code} - {err.message}"}
+        except Exception as err:  # pylint: disable=broad-exception-caught
+          logger.error(
+              "Unexpected error submitting file %s: %s",
+              safe_name,
+              err,
+              exc_info=True,
+          )
+          return {"error": f"Unexpected error submitting file: {err}"}
+  finally:
+    try:
+      wrapped_reader.close()
+    except Exception:  # pylint: disable=broad-exception-caught
+      pass
 
 
 @server.tool()
 async def reanalyze_file(
     hash: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Request a fresh reanalysis of a file already present in VirusTotal by hash.
 
   Args:
@@ -196,7 +225,7 @@ async def reanalyze_file(
 
 
 @server.tool()
-async def submit_url(url: str, ctx: Context) -> typing.Dict[str, typing.Any]:
+async def submit_url(url: str, ctx: Context) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Submit a URL to Google Threat Intelligence / VirusTotal for scanning.
 
   Returns the queued analysis descriptor immediately; pass the returned `id`
@@ -228,7 +257,7 @@ async def submit_url(url: str, ctx: Context) -> typing.Dict[str, typing.Any]:
 
 
 @server.tool()
-async def reanalyze_url(url: str, ctx: Context) -> typing.Dict[str, typing.Any]:
+async def reanalyze_url(url: str, ctx: Context) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Request a fresh reanalysis of an existing URL in Google Threat Intelligence.
 
   Args:
@@ -247,7 +276,7 @@ async def reanalyze_url(url: str, ctx: Context) -> typing.Dict[str, typing.Any]:
 @server.tool()
 async def reanalyze_domain(
     domain: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Trigger a fresh reanalysis and reputation refresh for a domain.
 
   Args:
@@ -265,7 +294,7 @@ async def reanalyze_domain(
 @server.tool()
 async def reanalyze_ip(
     ip_address: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Trigger a fresh reanalysis and reputation refresh for an IPv4 or IPv6 address.
 
   Args:
@@ -283,7 +312,7 @@ async def reanalyze_ip(
 @server.tool()
 async def get_analysis(
     analysis_id: str, ctx: Context, include_engine_results: bool = False
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Retrieve the status, summary stats, and metadata of a file or URL analysis.
 
   By default, per-engine AV/scanner entries (`attributes.results`) are omitted
@@ -334,7 +363,7 @@ async def get_analysis(
   if not include_engine_results:
     attributes.pop("results", None)
 
-  result: typing.Dict[str, typing.Any] = {
+  result: dict[str, typing.Any] = {
       "id": data.get("id", analysis_id),
       "type": data.get("type", "analysis"),
       "attributes": attributes,
@@ -343,3 +372,35 @@ async def get_analysis(
     result["meta"] = payload["meta"]
 
   return utils.sanitize_response(result)
+
+
+def _remove_upload_tool(target_server: typing.Any) -> None:
+  """Removes submit_file from target_server if currently registered."""
+  try:
+    target_server.remove_tool("submit_file")
+  except _ToolError:
+    pass
+
+
+def _register_upload_tools(target_server: typing.Any = server) -> bool:
+  """Registers or unregisters submit_file based on GTI_ALLOWED_UPLOAD_DIR configuration."""
+  try:
+    allowed_dir = _resolve_allowed_upload_dir()
+  except ValueError as err:
+    _remove_upload_tool(target_server)
+    logger.error("Failed to configure %s: %s", _UPLOAD_DIR_ENV_VAR, err)
+    raise
+
+  _remove_upload_tool(target_server)
+  if allowed_dir is not None:
+    target_server.add_tool(submit_file)
+    logger.info("Registered submit_file tool confined to %s", allowed_dir)
+    return True
+
+  logger.info(
+      "submit_file tool unregistered (set %s to enable)", _UPLOAD_DIR_ENV_VAR
+  )
+  return False
+
+
+_register_upload_tools(server)

@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import asyncio
 import json
 import logging
 from unittest import mock
@@ -139,7 +138,7 @@ async def test_agentic_tools_registered():
     tools_result = await client.list_tools()
 
   assert isinstance(tools_result, mcp.ListToolsResult)
-  tool_names = {tool.name for tool in tools_result.tools}
+  schemas = {tool.name: tool.outputSchema for tool in tools_result.tools}
   expected = {
       "ask_gti_agent",
       "continue_chat",
@@ -149,7 +148,11 @@ async def test_agentic_tools_registered():
       "share_session",
       "copy_shared_session",
   }
-  assert expected.issubset(tool_names)
+  assert expected.issubset(schemas.keys())
+  for name in sorted(expected):
+    assert schemas[name] is not None, name
+    assert schemas[name]["required"] == ["result"], name
+    assert schemas[name]["properties"]["result"]["type"] == "object", name
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -282,6 +285,20 @@ async def test_list_sessions_drops_null_and_empty_params(
   assert "events" not in data["sessions"][0]
   assert data["cursor"] == "next-page-cursor-1"
 
+  make_httpserver_ipv4.expect_oneshot_request(
+      "/api/v3/agentspace/sessions",
+      method="GET",
+      headers={"X-Apikey": "dummy_api_key"},
+  ).respond_with_handler(_handle_list)
+
+  null_data = await _call_json_tool(
+      "list_sessions",
+      {"limit": 5, "order": None, "filter": None, "cursor": None},
+  )
+
+  assert captured["args"] == {"limit": "5"}
+  assert len(null_data["sessions"]) == 1
+
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_get_session_history_filters_intermediate_events_by_default(
@@ -400,7 +417,7 @@ async def test_ask_gti_agent_error_and_timeout_handling(
   assert all(record.args for record in caplog.records)
 
   mock_client = mock.MagicMock()
-  mock_client.post_async = mock.AsyncMock(side_effect=asyncio.TimeoutError())
+  mock_client.post_async = mock.AsyncMock(side_effect=TimeoutError())
   mock_cm = mock.MagicMock()
   mock_cm.__aenter__ = mock.AsyncMock(return_value=mock_client)
   mock_cm.__aexit__ = mock.AsyncMock(return_value=None)

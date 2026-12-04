@@ -31,7 +31,7 @@ See [MCP documentation](https://modelcontextprotocol.io/introduction), the [GTI 
 - **`get_entities_related_to_a_file(hash, relationship_name, descriptors_only, limit=10)`**: Retrieves entities related to file `hash` (`descriptors_only=True` required for `file`, `domain`, `url`, `ip_address`, and `collection` targets).
 - **`get_file_behavior_report(file_behaviour_id)`**: Retrieves a sandbox behavior report identified by `{file_hash}_{sandbox_name}`.
 - **`get_file_behavior_summary(hash)`**: Retrieves the aggregated sandbox behavior summary for `hash`.
-- **`analyse_file(file_path)`**: Uploads a local file to VirusTotal (shared with the public community corpus) and blocks until scan completion. Prefer non-blocking `submit_file` plus `get_analysis` to avoid client timeouts.
+- **`analyse_file(file_path)`**: Uploads a local file to VirusTotal (shared with the public community corpus) and blocks until scan completion. Disabled by default; set `GTI_ALLOWED_UPLOAD_DIR` to an absolute directory path to enable uploads of regular files within that directory. Prefer non-blocking `submit_file` plus `get_analysis` to avoid client timeouts.
 - **`search_digital_threat_monitoring(query, size=10, since=None, until=None, page=None, truncate=None, sanitize=True)`**: Searches Digital Threat Monitoring documents across surface, deep, and dark web sources using Lucene syntax.
 
 ### Intelligence Search and Hunting Rulesets (3 tools)
@@ -61,7 +61,7 @@ See [MCP documentation](https://modelcontextprotocol.io/introduction), the [GTI 
 
 ### Scanning, Reanalysis, and Analysis Status (7 tools)
 
-- **`submit_file(file_path)`**: Uploads a local file to VirusTotal (sending only the file basename) and returns the queued analysis descriptor (`id` and `type`) immediately without blocking. Standard VirusTotal submissions are shared with the security community.
+- **`submit_file(file_path)`**: Uploads a local file to VirusTotal (sending only a sanitized file basename) and returns the queued analysis descriptor (`id` and `type`) immediately without blocking. Disabled by default; set `GTI_ALLOWED_UPLOAD_DIR` to an absolute directory path to enable uploads of regular files within that directory. Standard VirusTotal submissions are shared with the security community.
 - **`reanalyze_file(hash)`**: Requests a fresh reanalysis of a file known to VirusTotal by MD5, SHA-1, or SHA-256 `hash`.
 - **`submit_url(url)`**: Submits `url` for scanning and returns the queued analysis descriptor immediately.
 - **`reanalyze_url(url)`**: Requests a fresh reanalysis of an existing `url`.
@@ -126,17 +126,25 @@ Clients that only need the seven GTI Agentic session tools can also connect dire
 
 ### Environment Variable Setup
 
+Set up the environment variables in your system:
+
+- `VT_APIKEY` (required): Your VirusTotal API key.
+- `GTI_ALLOWED_UPLOAD_DIR` (optional): Absolute path to an existing local directory for file uploads. When set, registers the `analyse_file` and `submit_file` tools and restricts uploads to regular files within this directory (must not be the filesystem root). If set to an invalid value (such as a relative path, non-existent path, non-directory, or filesystem root), the server raises a `ValueError` and refuses to start.
+
 **macOS and Linux:**
 
 ```bash
 VT_APIKEY="your-vt-api-key"
 export VT_APIKEY
+GTI_ALLOWED_UPLOAD_DIR="/path/to/uploads"
+export GTI_ALLOWED_UPLOAD_DIR
 ```
 
 **Windows PowerShell:**
 
 ```powershell
 $Env:VT_APIKEY = "your-vt-api-key"
+$Env:GTI_ALLOWED_UPLOAD_DIR = "C:\path\to\uploads"
 ```
 
 ## License

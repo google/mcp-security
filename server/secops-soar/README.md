@@ -28,7 +28,7 @@ Available integrations include:
 - CSV
 - Jira
 - Slack
-- Email
+- Email V2
 - VirusTotal
 - Active Directory
 - Microsoft Defender ATP

@@ -13,6 +13,7 @@
 # limitations under the License.
 import json
 import logging
+import os
 from pathlib import Path
 from unittest import mock
 
@@ -26,6 +27,7 @@ import vt
 from werkzeug.wrappers import Request, Response
 
 from gti_mcp.server import server
+from gti_mcp.tools import analyses
 
 
 SAMPLE_SHA256 = (
@@ -33,6 +35,18 @@ SAMPLE_SHA256 = (
 )
 SAMPLE_URL = "https://example.org/login?id=42&mode=test"
 SAMPLE_URL_ID = vt.url_id(SAMPLE_URL)
+
+
+@pytest.fixture(autouse=True)
+def clean_upload_environment():
+  """Restores GTI_ALLOWED_UPLOAD_DIR and submit_file registration after each test."""
+  original_env = os.environ.get("GTI_ALLOWED_UPLOAD_DIR")
+  yield
+  if original_env is None:
+    os.environ.pop("GTI_ALLOWED_UPLOAD_DIR", None)
+  else:
+    os.environ["GTI_ALLOWED_UPLOAD_DIR"] = original_env
+  analyses._register_upload_tools(server)
 
 
 @pytest.fixture(autouse=True)
@@ -58,22 +72,70 @@ async def _call_json_tool(name: str, arguments: dict) -> dict:
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_analysis_tools_registered():
-  """All 7 scan, reanalysis, and analysis tools are exposed on the MCP server."""
+  """Always-on scan/reanalysis tools are registered; submit_file is disabled by default."""
+  os.environ.pop("GTI_ALLOWED_UPLOAD_DIR", None)
+  analyses._register_upload_tools(server)
+
   async with client_session(server._mcp_server) as client:
     tools_result = await client.list_tools()
 
-  assert isinstance(tools_result, mcp.ListToolsResult)
-  tool_names = {tool.name for tool in tools_result.tools}
-  expected = {
-      "submit_file",
-      "reanalyze_file",
-      "submit_url",
-      "reanalyze_url",
-      "reanalyze_domain",
-      "reanalyze_ip",
-      "get_analysis",
-  }
-  assert expected.issubset(tool_names)
+    assert isinstance(tools_result, mcp.ListToolsResult)
+    schemas = {tool.name: tool.outputSchema for tool in tools_result.tools}
+    expected = {
+        "reanalyze_file",
+        "submit_url",
+        "reanalyze_url",
+        "reanalyze_domain",
+        "reanalyze_ip",
+        "get_analysis",
+    }
+    assert expected.issubset(schemas.keys())
+    assert "submit_file" not in schemas
+    for name in sorted(expected):
+      assert schemas[name] is not None, name
+      assert schemas[name]["required"] == ["result"], name
+      assert schemas[name]["properties"]["result"]["type"] == "object", name
+
+    call_result = await client.call_tool("submit_file", {"file_path": "payload.bin"})
+    assert call_result.isError
+    assert "Unknown tool: submit_file" in call_result.content[0].text
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_submit_file_direct_call_disabled_by_default():
+  """Direct Python call to submit_file fails closed when GTI_ALLOWED_UPLOAD_DIR is unset."""
+  os.environ.pop("GTI_ALLOWED_UPLOAD_DIR", None)
+  analyses._register_upload_tools(server)
+
+  res = await analyses.submit_file("payload.bin", ctx=mock.MagicMock())
+  assert "error" in res
+  assert "submit_file is disabled by default" in res["error"]
+  assert "GTI_ALLOWED_UPLOAD_DIR" in res["error"]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_submit_file_registration_lifecycle(tmp_path: Path):
+  """submit_file toggles registration cleanly based on GTI_ALLOWED_UPLOAD_DIR."""
+  os.environ["GTI_ALLOWED_UPLOAD_DIR"] = str(tmp_path)
+  assert analyses._register_upload_tools(server) is True
+  assert "submit_file" in server._tool_manager._tools
+
+  async with client_session(server._mcp_server) as client:
+    tools_result = await client.list_tools()
+  schemas = {tool.name: tool.outputSchema for tool in tools_result.tools}
+  assert "submit_file" in schemas
+  assert schemas["submit_file"] is not None
+  assert schemas["submit_file"]["required"] == ["result"]
+  assert schemas["submit_file"]["properties"]["result"]["type"] == "object"
+
+  os.environ.pop("GTI_ALLOWED_UPLOAD_DIR", None)
+  assert analyses._register_upload_tools(server) is False
+  assert "submit_file" not in server._tool_manager._tools
+
+  os.environ["GTI_ALLOWED_UPLOAD_DIR"] = "relative/upload_dir"
+  with pytest.raises(ValueError, match="must be an absolute path"):
+    analyses._register_upload_tools(server)
+  assert "submit_file" not in server._tool_manager._tools
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -81,7 +143,10 @@ async def test_submit_file_uploads_basename_only(
     make_httpserver_ipv4: pytest_httpserver.HTTPServer,
     tmp_path: Path,
 ):
-  """submit_file uploads multipart content using only the file basename."""
+  """submit_file uploads confined files with sanitized basename and Content-Length."""
+  os.environ["GTI_ALLOWED_UPLOAD_DIR"] = str(tmp_path)
+  analyses._register_upload_tools(server)
+
   nested_dir = tmp_path / "sensitive_parent_dir"
   nested_dir.mkdir()
   sample_file = nested_dir / "payload.bin"
@@ -102,6 +167,7 @@ async def test_submit_file_uploads_basename_only(
 
   def _handle_upload(request: Request) -> Response:
     captured["content_type"] = request.headers.get("Content-Type", "")
+    captured["content_length"] = request.headers.get("Content-Length")
     captured["raw_body"] = request.get_data()
     return Response(
         json.dumps({
@@ -127,6 +193,7 @@ async def test_submit_file_uploads_basename_only(
   assert data["id"] == "NjY0MjRlOTFjMDIyZjkyNWM0NjU2NWQzOjE3MDAwMDAwMDA="
   assert data["type"] == "analysis"
   assert captured["content_type"].startswith("multipart/form-data")
+  assert captured["content_length"] is not None
   assert b'filename="payload.bin"' in captured["raw_body"]
   assert b"sensitive_parent_dir" not in captured["raw_body"]
   assert b"MZ-benign-test-bytes" in captured["raw_body"]
@@ -134,11 +201,103 @@ async def test_submit_file_uploads_basename_only(
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_submit_file_missing_path_returns_error(tmp_path: Path):
-  """submit_file returns a structured error dict when the file does not exist."""
+  """submit_file returns a structured error dict without leaking host paths."""
+  os.environ["GTI_ALLOWED_UPLOAD_DIR"] = str(tmp_path)
+  analyses._register_upload_tools(server)
+
   missing = tmp_path / "does_not_exist.exe"
   data = await _call_json_tool("submit_file", {"file_path": str(missing)})
   assert "error" in data
-  assert "File not found" in data["error"]
+  assert "File not found within GTI_ALLOWED_UPLOAD_DIR" in data["error"]
+  assert str(tmp_path) not in data["error"]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_submit_file_rejects_outside_and_traversal(tmp_path: Path):
+  """submit_file rejects outside paths, sibling prefixes, and '..' traversal."""
+  upload_dir = tmp_path / "uploads"
+  upload_dir.mkdir()
+  sibling_dir = tmp_path / "uploads_other"
+  sibling_dir.mkdir()
+  sibling_file = sibling_dir / "other.bin"
+  sibling_file.write_bytes(b"other")
+
+  os.environ["GTI_ALLOWED_UPLOAD_DIR"] = str(upload_dir)
+  analyses._register_upload_tools(server)
+
+  with mock.patch("gti_mcp.tools.analyses.vt_client") as mock_vt:
+    outside_res = await _call_json_tool(
+        "submit_file", {"file_path": str(sibling_file)}
+    )
+    traversal_res = await _call_json_tool(
+        "submit_file", {"file_path": "../uploads_other/other.bin"}
+    )
+
+  assert "outside the allowed GTI_ALLOWED_UPLOAD_DIR directory" in outside_res["error"]
+  assert str(upload_dir) not in outside_res["error"]
+  assert "Directory traversal with '..' is not allowed" in traversal_res["error"]
+  mock_vt.assert_not_called()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_submit_file_rejects_symlinks_and_directories(tmp_path: Path):
+  """submit_file rejects leaf symlinks, directory symlinks, and directory targets."""
+  upload_dir = tmp_path / "uploads"
+  upload_dir.mkdir()
+  outside_file = tmp_path / "outside.bin"
+  outside_file.write_bytes(b"outside")
+  inside_file = upload_dir / "real.bin"
+  inside_file.write_bytes(b"inside")
+
+  leaf_sym_out = upload_dir / "sym_out.bin"
+  leaf_sym_out.symlink_to(outside_file)
+  leaf_sym_in = upload_dir / "sym_in.bin"
+  leaf_sym_in.symlink_to(inside_file)
+
+  outside_dir = tmp_path / "outside_dir"
+  outside_dir.mkdir()
+  (outside_dir / "target.bin").write_bytes(b"target")
+  dir_sym = upload_dir / "sym_dir"
+  dir_sym.symlink_to(outside_dir)
+
+  sub_dir = upload_dir / "subdir"
+  sub_dir.mkdir()
+
+  os.environ["GTI_ALLOWED_UPLOAD_DIR"] = str(upload_dir)
+  analyses._register_upload_tools(server)
+
+  with mock.patch("gti_mcp.tools.analyses.vt_client") as mock_vt:
+    res_out = await _call_json_tool("submit_file", {"file_path": "sym_out.bin"})
+    res_in = await _call_json_tool("submit_file", {"file_path": "sym_in.bin"})
+    res_dir_sym = await _call_json_tool(
+        "submit_file", {"file_path": "sym_dir/target.bin"}
+    )
+    res_sub = await _call_json_tool("submit_file", {"file_path": "subdir"})
+
+  assert "Symlinks are not allowed" in res_out["error"]
+  assert "Symlinks are not allowed" in res_in["error"]
+  assert "Symlinks are not allowed in directory path" in res_dir_sym["error"]
+  assert "error" in res_sub
+  mock_vt.assert_not_called()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_submit_file_runtime_invalid_dir_redacts_host_path(tmp_path: Path):
+  """If GTI_ALLOWED_UPLOAD_DIR disappears after startup, submit_file redacts the path."""
+  upload_dir = tmp_path / "ephemeral"
+  upload_dir.mkdir()
+  os.environ["GTI_ALLOWED_UPLOAD_DIR"] = str(upload_dir)
+  analyses._register_upload_tools(server)
+  upload_dir.rmdir()
+
+  with mock.patch("gti_mcp.tools.analyses.vt_client") as mock_vt:
+    res = await analyses.submit_file("payload.bin", ctx=mock.MagicMock())
+
+  assert res == {
+      "error": "Invalid GTI_ALLOWED_UPLOAD_DIR configuration; check server logs."
+  }
+  assert str(tmp_path) not in res["error"]
+  mock_vt.assert_not_called()
 
 
 @pytest.mark.asyncio(loop_scope="session")

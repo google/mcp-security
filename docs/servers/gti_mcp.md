@@ -81,23 +81,29 @@ If your client only needs the seven stateful GTI Agentic session tools (`ask_gti
 }
 ```
 
-Use the local `gti` server configuration above whenever you want all 50 GTI tools in one server.
+Use the local `gti` server configuration above whenever you want all 50 GTI tools in one server (`analyse_file` and `submit_file` are disabled by default until `GTI_ALLOWED_UPLOAD_DIR` is set).
 
 ### Environment Variable Setup
 
-Set `VT_APIKEY` in your shell environment:
+Set up the environment variables in your system:
+
+- `VT_APIKEY` (required): Your VirusTotal API key.
+- `GTI_ALLOWED_UPLOAD_DIR` (optional): Absolute path to an existing local directory for file uploads. When set, registers the `analyse_file` and `submit_file` tools and restricts uploads to regular files within this directory (must not be the filesystem root). If set to an invalid value (such as a relative path, non-existent path, non-directory, or filesystem root), the server raises a `ValueError` and refuses to start.
 
 **macOS and Linux:**
 
 ```bash
 VT_APIKEY="your-vt-api-key"
 export VT_APIKEY
+GTI_ALLOWED_UPLOAD_DIR="/path/to/uploads"
+export GTI_ALLOWED_UPLOAD_DIR
 ```
 
 **Windows PowerShell:**
 
 ```powershell
 $Env:VT_APIKEY = "your-vt-api-key"
+$Env:GTI_ALLOWED_UPLOAD_DIR = "C:\path\to\uploads"
 ```
 
 For proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `SSL_CERT_FILE`) and client setup details, see the [usage guide](../usage_guide.md).
@@ -146,7 +152,7 @@ Google Threat Intelligence models threat actors, malware families, campaigns, so
 - **`get_entities_related_to_a_file(hash, relationship_name, descriptors_only, limit=10)`**: Retrieves entities related to file `hash`. `descriptors_only` is required and must be `True` when the target object type is `file`, `domain`, `url`, `ip_address`, or `collection`. Common `relationship_name` values include `behaviours`, `contacted_domains`, `contacted_ips`, `contacted_urls`, `dropped_files`, `embedded_domains`, `embedded_ips`, `embedded_urls`, `execution_parents`, `itw_domains`, `itw_ips`, `itw_urls`, `malware_families`, `related_threat_actors`, `reports`, `similar_files`, and `vulnerabilities` (47 supported relationships in `FILE_RELATIONSHIPS`).
 - **`get_file_behavior_report(file_behaviour_id)`**: Retrieves a single sandbox execution report identified by `{file_hash}_{sandbox_name}`.
 - **`get_file_behavior_summary(hash)`**: Retrieves the aggregated sandbox behavior summary across all sandbox runs for `hash`.
-- **`analyse_file(file_path)`**: Uploads a local file to VirusTotal (shared with the public VirusTotal community corpus) and blocks until analysis finishes. Prefer non-blocking `submit_file` plus `get_analysis` to avoid client tool-call timeouts.
+- **`analyse_file(file_path)`**: Uploads a local file to VirusTotal (shared with the public VirusTotal community corpus) and blocks until analysis finishes. Disabled by default; set `GTI_ALLOWED_UPLOAD_DIR` to an absolute directory path to enable uploads of regular files within that directory. Prefer non-blocking `submit_file` plus `get_analysis` to avoid client tool-call timeouts.
 - **`search_digital_threat_monitoring(query, size=10, since=None, until=None, page=None, truncate=None, sanitize=True)`**: Searches Digital Threat Monitoring (DTM) documents from surface, deep, and dark web sources using Lucene syntax (`__type`, `label_threat`, `AND`, `OR`, `NOT`). `size` accepts `0` to `25`. `since` and `until` take RFC3339 UTC timestamps ending in `Z`. Pass the returned `page` token with identical parameters to paginate.
 
 ### Intelligence Search and Hunting Rulesets (3 tools)
@@ -176,7 +182,7 @@ Google Threat Intelligence models threat actors, malware families, campaigns, so
 
 ### Scanning, Reanalysis, and Analysis Status (7 tools)
 
-- **`submit_file(file_path)`**: Uploads a local file to VirusTotal using only `os.path.basename(file_path)` in the upload metadata and returns the queued analysis descriptor (`id` and `type`) immediately without blocking. Standard VirusTotal file uploads are shared with the security community; confirm authorization before uploading local files.
+- **`submit_file(file_path)`**: Uploads a local file to VirusTotal using only a sanitized file basename in the upload metadata and returns the queued analysis descriptor (`id` and `type`) immediately without blocking. Disabled by default; set `GTI_ALLOWED_UPLOAD_DIR` to an absolute directory path to enable uploads of regular files within that directory. Standard VirusTotal file uploads are shared with the security community; confirm authorization before uploading local files.
 - **`reanalyze_file(hash)`**: Requests a fresh reanalysis of an existing file in VirusTotal by MD5, SHA-1, or SHA-256 `hash` and returns the queued analysis descriptor.
 - **`submit_url(url)`**: Submits `url` for live scanning and returns the queued analysis descriptor (`id` and `type`).
 - **`reanalyze_url(url)`**: Requests a fresh reanalysis of an existing `url` and returns the queued analysis descriptor.

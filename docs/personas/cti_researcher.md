@@ -56,9 +56,9 @@ The CTI Researcher primarily utilizes the **`Google Threat Intelligence MCP serv
         *   `get_file_report`, `get_domain_report`, `get_ip_address_report`, `get_url_report`: Retrieve indicator analysis reports.
         *   `get_entities_related_to_a_file`, `get_entities_related_to_a_domain`, `get_entities_related_to_an_ip_address`, `get_entities_related_to_an_url`: Pivot from specific IOCs to related infrastructure, malware, or actors.
         *   `get_file_behavior_summary` / `get_file_behavior_report`: Inspect dynamic malware behavior from sandbox execution.
-        *   `submit_file`, `submit_url`, `get_analysis`: Submit files (once authorized for community sharing) or URLs asynchronously and poll scan completion without blocking.
+        *   `submit_file`, `submit_url`, `get_analysis`: Submit local files within `GTI_ALLOWED_UPLOAD_DIR` (disabled by default until `GTI_ALLOWED_UPLOAD_DIR` is set; uploaded files are shared with the VirusTotal community) or URLs asynchronously and poll scan completion without blocking.
         *   `reanalyze_file`, `reanalyze_url`, `reanalyze_domain`, `reanalyze_ip`: Trigger fresh scans and reputation refreshes on stale indicators.
-        *   `analyse_file`: Upload a file and wait synchronously for scan completion when a single blocking call is required.
+        *   `analyse_file`: Upload local files within `GTI_ALLOWED_UPLOAD_DIR` and wait synchronously for scan completion when a single blocking call is required (disabled by default until `GTI_ALLOWED_UPLOAD_DIR` is set; uploaded files are shared with the VirusTotal community).
         *   `search_iocs`: Search for specific IOC patterns or modifiers across files, URLs, domains, and IP addresses.
     *   **Hunting, Threat Profiles & Digital Threat Monitoring:**
         *   `get_hunting_ruleset` / `get_entities_related_to_a_hunting_ruleset`: Inspect GTI Livehunt standard YARA rulesets (file pattern matching) and matched notification files.

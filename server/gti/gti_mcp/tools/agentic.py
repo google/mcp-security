@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import asyncio
 import json
 import logging
 import typing
@@ -53,7 +52,7 @@ async def _handle_error_response(
     client: vt.Client,
     response: vt.ClientResponse,
     operation: str,
-) -> typing.Dict[str, typing.Any]:
+) -> dict[str, typing.Any]:
   """Extracts a structured error dictionary from a non-2xx response."""
   api_error = await client.get_error_async(response)
   if api_error is not None:
@@ -75,9 +74,9 @@ async def _handle_error_response(
 
 
 def _format_session_turn(
-    payload: typing.Dict[str, typing.Any],
-    fallback_session_id: typing.Optional[str] = None,
-) -> typing.Dict[str, typing.Any]:
+    payload: dict[str, typing.Any],
+    fallback_session_id: str | None = None,
+) -> dict[str, typing.Any]:
   """Extracts the synthesized agent answer, citations, and widgets for a turn."""
   data = payload.get("data", {}) if isinstance(payload, dict) else {}
   if not isinstance(data, dict):
@@ -92,9 +91,9 @@ def _format_session_turn(
     events = []
 
   markdown_chunks: list[str] = []
-  extra_widgets: list[typing.Dict[str, typing.Any]] = []
+  extra_widgets: list[dict[str, typing.Any]] = []
   citations: list[typing.Any] = []
-  agent_id: typing.Optional[str] = None
+  agent_id: str | None = None
 
   final_event = None
   for event in reversed(events):
@@ -129,7 +128,7 @@ def _format_session_turn(
           else:
             extra_widgets.append(widget)
 
-  result: typing.Dict[str, typing.Any] = {
+  result: dict[str, typing.Any] = {
       "session_id": session_id,
       "title": attributes.get("title"),
       "creation_date": attributes.get("creation_date"),
@@ -149,7 +148,7 @@ def _format_session_turn(
 @server.tool()
 async def ask_gti_agent(
     message: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Start a new autonomous investigation session with the GTI Agentic analyst.
 
   Delegates multi-step threat intelligence and malware analysis questions to
@@ -174,7 +173,7 @@ async def ask_gti_agent(
       header_session_id = response.headers.get("X-Session-Id")
       payload = await response.json_async()
     return _format_session_turn(payload, fallback_session_id=header_session_id)
-  except (asyncio.TimeoutError, TimeoutError) as err:
+  except TimeoutError as err:  # asyncio.TimeoutError is TimeoutError on Python 3.11+
     logger.warning("GTI Agentic session timed out in ask_gti_agent: %s", err)
     return {
         "error": (
@@ -195,7 +194,7 @@ async def ask_gti_agent(
 @server.tool()
 async def continue_chat(
     session_id: str, message: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Send a follow-up message to an existing GTI Agentic investigation session.
 
   Preserves conversation context and prior findings accumulated in `session_id`.
@@ -219,7 +218,7 @@ async def continue_chat(
         return await _handle_error_response(client, response, "continue_chat")
       payload = await response.json_async()
     return _format_session_turn(payload, fallback_session_id=session_id)
-  except (asyncio.TimeoutError, TimeoutError) as err:
+  except TimeoutError as err:  # asyncio.TimeoutError is TimeoutError on Python 3.11+
     logger.warning(
         "GTI Agentic session %s timed out in continue_chat: %s", session_id, err
     )
@@ -251,10 +250,10 @@ async def continue_chat(
 async def list_sessions(
     ctx: Context,
     limit: int = 5,
-    order: typing.Optional[str] = None,
-    filter: typing.Optional[str] = None,  # pylint: disable=redefined-builtin
-    cursor: typing.Optional[str] = None,
-) -> typing.Dict[str, typing.Any]:
+    order: str | None = None,
+    filter: str | None = None,  # pylint: disable=redefined-builtin
+    cursor: str | None = None,
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """List GTI Agentic investigation sessions for the authenticated user.
 
   Args:
@@ -307,7 +306,7 @@ async def list_sessions(
       }
       sessions.append(summary)
 
-  result: typing.Dict[str, typing.Any] = {"sessions": sessions}
+  result: dict[str, typing.Any] = {"sessions": sessions}
   meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
   if isinstance(meta, dict):
     next_cursor = meta.get("cursor")
@@ -323,7 +322,7 @@ async def get_session_history(
     session_id: str,
     ctx: Context,
     include_intermediate_events: bool = False,
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Retrieve the conversation history for a GTI Agentic session.
 
   By default, only `USER_MESSAGE` and `AGENT_FINAL_RESPONSE` events are
@@ -396,7 +395,7 @@ async def get_session_history(
 @server.tool()
 async def delete_session(
     session_id: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Delete a GTI Agentic investigation session by ID.
 
   Args:
@@ -428,7 +427,7 @@ async def delete_session(
     )
     return {"error": f"Unexpected error deleting session: {err}"}
 
-  result: typing.Dict[str, typing.Any] = {
+  result: dict[str, typing.Any] = {
       "deleted": True,
       "session_id": session_id,
   }
@@ -447,7 +446,7 @@ async def delete_session(
 @server.tool()
 async def share_session(
     session_id: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Generate a share token for a GTI Agentic session so another user can clone it.
 
   Args:
@@ -481,7 +480,7 @@ async def share_session(
     )
     return {"error": f"Unexpected error sharing session: {err}"}
 
-  share_token: typing.Optional[str] = None
+  share_token: str | None = None
   if isinstance(payload, dict):
     data = payload.get("data")
     if isinstance(data, str):
@@ -496,7 +495,7 @@ async def share_session(
     if not share_token:
       share_token = payload.get("token") or payload.get("share_token")
 
-  result: typing.Dict[str, typing.Any] = {
+  result: dict[str, typing.Any] = {
       "session_id": session_id,
       "share_token": share_token,
   }
@@ -506,7 +505,7 @@ async def share_session(
 @server.tool()
 async def copy_shared_session(
     share_token: str, ctx: Context
-) -> typing.Dict[str, typing.Any]:
+) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Clone a shared GTI Agentic session into the caller's workspace from a token.
 
   Args:

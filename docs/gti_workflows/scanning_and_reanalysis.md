@@ -4,7 +4,7 @@ This guide shows how to submit suspicious files and URLs for scanning, refresh s
 
 ## Prerequisites
 
-Set `VT_APIKEY` in your MCP client environment. See [Google Threat Intelligence (GTI) MCP Server](../servers/gti_mcp.md) for client configuration examples.
+Set `VT_APIKEY` in your MCP client environment. To enable local file uploads (`submit_file` and `analyse_file`), also set `GTI_ALLOWED_UPLOAD_DIR` to an absolute path to an existing local directory (not the filesystem root); both file-upload tools are disabled by default until `GTI_ALLOWED_UPLOAD_DIR` is configured, and only regular files within that directory can be uploaded. See [Google Threat Intelligence (GTI) MCP Server](../servers/gti_mcp.md) for client configuration examples.
 
 ```{warning}
 Standard VirusTotal file submissions are shared with the public VirusTotal corpus and accessible to Google Threat Intelligence subscribers. Always check the SHA-256 hash with `get_file_report` first, and confirm authorization before uploading local files that could contain proprietary code, credentials, or internal documents.
@@ -12,10 +12,10 @@ Standard VirusTotal file submissions are shared with the public VirusTotal corpu
 
 ## Choose between `submit_file` and `analyse_file`
 
-`gti-mcp` provides two file upload tools for different execution models:
+`gti-mcp` provides two opt-in file upload tools (both require `GTI_ALLOWED_UPLOAD_DIR` to be set) for different execution models:
 
-- **Use `submit_file(file_path)` by default.** It uploads only the file basename (`os.path.basename`), avoids leaking your local directory path in the multipart `Content-Disposition` header, and returns the queued analysis descriptor (`id` and `type`) right away. You can run other SIEM or SOAR queries while VirusTotal scans the file, then check status with `get_analysis(analysis_id)`.
-- **Use `analyse_file(file_path)` only when you want a single blocking call.** It uploads the file and holds the tool call open until VirusTotal finishes scanning, which can hit client tool-call timeouts on large binaries or busy sandbox queues.
+- **Use `submit_file(file_path)` by default.** It accepts a regular file inside `GTI_ALLOWED_UPLOAD_DIR`, uploads only a sanitized file basename in the multipart `Content-Disposition` header, and returns the queued analysis descriptor (`id` and `type`) right away. You can run other SIEM or SOAR queries while VirusTotal scans the file, then check status with `get_analysis(analysis_id)`.
+- **Use `analyse_file(file_path)` only when you want a single blocking call.** It applies the same `GTI_ALLOWED_UPLOAD_DIR` confinement and holds the tool call open until VirusTotal finishes scanning, which can hit client tool-call timeouts on large binaries or busy sandbox queues.
 
 The following diagram shows the full decision path, including the hash check that lets you skip the upload and the `get_analysis` polling loop.
 
@@ -33,7 +33,7 @@ Follow this sequence when an analyst or playbook isolates an unknown binary on d
 
    If `get_file_report` returns a recent report, skip uploading the file and move to step 5.
 
-2. If the hash is unknown and you have approval to share the sample, submit the file asynchronously:
+2. If the hash is unknown, `GTI_ALLOWED_UPLOAD_DIR` is set to `/quarantine`, and you have approval to share the sample, submit the file asynchronously:
 
    ```text
    submit_file(file_path="/quarantine/invoice_update.exe")
