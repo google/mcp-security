@@ -36,6 +36,25 @@ CUSTOMER_ID = os.environ.get(
 REGION = os.environ.get('CHRONICLE_REGION', 'us')
 
 
+def _extract_events(events_result: dict) -> tuple[int, list]:
+  """Extract total event count and event records from search_security_events."""
+  if not isinstance(events_result, dict):
+    return 0, []
+  events_payload = events_result.get('events')
+  if isinstance(events_payload, dict):
+    return (
+        events_payload.get('total_events') or 0,
+        events_payload.get('events') or [],
+    )
+  if isinstance(events_payload, list):
+    total_events = events_result.get('total_events')
+    return (
+        len(events_payload) if total_events is None else total_events,
+        events_payload,
+    )
+  return 0, []
+
+
 # Chronicle security examples
 async def security_examples(
     project_id: str, customer_id: str, region: str
@@ -61,8 +80,7 @@ async def security_examples(
   )
 
   # Handling the JSON response
-  total_events = events_result.get('total_events', 0)
-  event_list = events_result.get('events', [])
+  total_events, event_list = _extract_events(events_result)
 
   print(
       f'Found {total_events} events, showing details for'
@@ -162,8 +180,7 @@ async def security_examples(
     )
 
     # Process results
-    total_nl_events = nl_events.get('total_events', 0)
-    nl_event_list = nl_events.get('events', [])
+    total_nl_events, nl_event_list = _extract_events(nl_events)
 
     print(
         f'Found {total_nl_events} events, showing details for'
@@ -214,8 +231,7 @@ async def security_examples(
       )
 
       # Process results
-      total_custom_events = custom_events.get('total_events', 0)
-      custom_event_list = custom_events.get('events', [])
+      total_custom_events, custom_event_list = _extract_events(custom_events)
 
       print(
           f'Found {total_custom_events} events, showing'
