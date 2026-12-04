@@ -16,16 +16,20 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the ProofPointTAP integration.
 
     @mcp.tool()
-    async def proof_point_tap_get_campaign(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], campaign_id: Annotated[str, Field(..., description="Specify a comma-separated list of campaign IDs for which you want to return info.")], create_insight: Annotated[bool, Field(default=None, description="If enabled, action will create an insight containing information about the campaign.")], create_threat_campaign_entity: Annotated[bool, Field(default=None, description="If enabled, action will create a threat campaign entity from the enriched campaigns.")], fetch_forensics_info: Annotated[bool, Field(default=None, description="If enabled, action will return forensics information about the campaigns.")], forensic_evidence_type_filter: Annotated[str, Field(default=None, description="Specify a comma-separated list of evidence types that need to be returned, when fetching forensic info. Possible values: attachment, cookie, dns, dropper, file, ids, mutex, network, process, registry, screenshot, url, redirect_chain, behavior.")], max_forensics_evidence_to_return: Annotated[str, Field(default=None, description="Specify how much evidence to return per campaign. Default: 50. Maximum: 1000.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def proof_point_tap_get_campaign(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], campaign_id: Annotated[str, Field(..., description="Specify a comma-separated list of campaign IDs for which you want to return info.")], create_insight: Annotated[bool | None, Field(default=None, description="If enabled, action will create an insight containing information about the campaign.")], create_threat_campaign_entity: Annotated[bool | None, Field(default=None, description="If enabled, action will create a threat campaign entity from the enriched campaigns.")], fetch_forensics_info: Annotated[bool | None, Field(default=None, description="If enabled, action will return forensics information about the campaigns.")], forensic_evidence_type_filter: Annotated[OptionalStr, Field(default=None, description="Specify a comma-separated list of evidence types that need to be returned, when fetching forensic info. Possible values: attachment, cookie, dns, dropper, file, ids, mutex, network, process, registry, screenshot, url, redirect_chain, behavior.")], max_forensics_evidence_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how much evidence to return per campaign. Default: 50. Maximum: 1000.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """
 Return information about campaigns in Proofpoint TAP.
 
@@ -34,9 +38,9 @@ Action Parameters: Campaign ID: The ID of the campaign to get info about.
 Returns:
 dict: A dictionary containing the result of the action execution.
 """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -62,7 +66,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ProofPointTAP: {e}")
+            logger.error("Error fetching instance for ProofPointTAP: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -106,22 +110,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ProofPointTAP_GetCampaign for ProofPointTAP: {e}")
+                logger.error("Error executing action ProofPointTAP_GetCampaign for ProofPointTAP: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ProofPointTAP")
+            logger.warning("Warning: No active integration instance found for ProofPointTAP")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def proof_point_tap_decode_url(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], encoded_ur_ls: Annotated[str, Field(default=None, description="Specify a comma-separated list of URLs that need to be decoded. Note: URL entities in the scope of the alert will be decoded together.")], create_url_entities: Annotated[bool, Field(default=None, description="If enabled, action will create URL entities that were successfully decoded.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def proof_point_tap_decode_url(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], encoded_ur_ls: Annotated[OptionalStr, Field(default=None, description="Specify a comma-separated list of URLs that need to be decoded. Note: URL entities in the scope of the alert will be decoded together.")], create_url_entities: Annotated[bool | None, Field(default=None, description="If enabled, action will create URL entities that were successfully decoded.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Decode URLs in Proofpoint TAP. Supported entities: URL.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -147,7 +151,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ProofPointTAP: {e}")
+            logger.error("Error fetching instance for ProofPointTAP: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -184,22 +188,22 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ProofPointTAP_DecodeURL for ProofPointTAP: {e}")
+                logger.error("Error executing action ProofPointTAP_DecodeURL for ProofPointTAP: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ProofPointTAP")
+            logger.warning("Warning: No active integration instance found for ProofPointTAP")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def proof_point_tap_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def proof_point_tap_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to the Proofpoint TAP with parameters provided at the integration configuration page on the Marketplace tab.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -225,7 +229,7 @@ dict: A dictionary containing the result of the action execution.
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for ProofPointTAP: {e}")
+            logger.error("Error fetching instance for ProofPointTAP: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -258,8 +262,8 @@ dict: A dictionary containing the result of the action execution.
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action ProofPointTAP_Ping for ProofPointTAP: {e}")
+                logger.error("Error executing action ProofPointTAP_Ping for ProofPointTAP: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for ProofPointTAP")
+            logger.warning("Warning: No active integration instance found for ProofPointTAP")
             return {"Status": "Failed", "Message": "No active instance found."}

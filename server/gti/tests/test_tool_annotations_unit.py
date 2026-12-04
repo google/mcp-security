@@ -13,15 +13,20 @@
 # limitations under the License.
 """Unit tests for FastMCP tool annotations in gti-mcp."""
 
+import os
 import pytest
 from mcp.types import ToolAnnotations
 
 import gti_mcp.server as gti_server
+from gti_mcp.tools import files as gti_files
 
 MUTATING_ADDITIVE_TOOLS = [
     "create_collection",
     "update_collection_attributes",
     "update_iocs_in_collection",
+]
+
+OPT_IN_UPLOAD_TOOLS = [
     "analyse_file",
 ]
 
@@ -61,8 +66,10 @@ READ_ONLY_TOOLS = [
 ]
 
 
-def test_tool_catalog_coverage():
-    """Verify our test suites cover all 36 tools registered on the server."""
+def test_tool_catalog_coverage(monkeypatch):
+    """Verify our test suites cover all 35 default tools registered on the server."""
+    monkeypatch.delenv("GTI_ALLOWED_UPLOAD_DIR", raising=False)
+    gti_files._register_upload_tools(gti_server.server)
     tools = gti_server.server._tool_manager.list_tools()
     all_registered_names = {t.name for t in tools}
     tested_names = set(MUTATING_ADDITIVE_TOOLS) | set(READ_ONLY_TOOLS)
@@ -72,6 +79,26 @@ def test_tool_catalog_coverage():
         f"Missing from tests: {all_registered_names - tested_names}. "
         f"Extra in tests: {tested_names - all_registered_names}"
     )
+
+
+def test_opt_in_upload_tool_annotations(tmp_path):
+    """Verify opt-in upload tools declare readOnlyHint=False and destructiveHint=False when enabled."""
+    original_env = os.environ.get("GTI_ALLOWED_UPLOAD_DIR")
+    try:
+        os.environ["GTI_ALLOWED_UPLOAD_DIR"] = str(tmp_path)
+        assert gti_files._register_upload_tools(gti_server.server) is True
+        for tool_name in OPT_IN_UPLOAD_TOOLS:
+            tool = gti_server.server._tool_manager.get_tool(tool_name)
+            assert tool is not None, f"Tool {tool_name} not found when upload dir is configured"
+            assert isinstance(tool.annotations, ToolAnnotations)
+            assert tool.annotations.readOnlyHint is False, f"Expected {tool_name} readOnlyHint=False"
+            assert tool.annotations.destructiveHint is False, f"Expected {tool_name} destructiveHint=False"
+    finally:
+        if original_env is None:
+            os.environ.pop("GTI_ALLOWED_UPLOAD_DIR", None)
+        else:
+            os.environ["GTI_ALLOWED_UPLOAD_DIR"] = original_env
+        gti_files._register_upload_tools(gti_server.server)
 
 
 def test_all_tools_have_annotations():

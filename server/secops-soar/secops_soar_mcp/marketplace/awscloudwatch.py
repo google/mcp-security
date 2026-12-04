@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the AWSCloudWatch integration.
 
     @mcp.tool()
-    async def aws_cloud_watch_search_log_events(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], log_group: Annotated[str, Field(..., description="Specify the name of the log group, where you want to search for events.")], log_streams: Annotated[str, Field(default=None, description="Specify a comma-separated list of log streams, where you want to search for events.")], time_frame: Annotated[List[str], Field(default=None, description="Specify a time frame for the search. If \u201cCustom\u201d is selected, you also need to provide \u201cStart Time\u201d.")], start_time: Annotated[str, Field(default=None, description="Specify the start time for the search. This parameter is mandatory, if \u201cCustom\u201d is selected for the \u201cTime Frame\u201d parameter. Format: ISO 8601")], end_time: Annotated[str, Field(default=None, description="Specify the end time for the search. Format: ISO 8601. If nothing is provided and \u201cCustom\u201d is selected for the \u201cTime Frame\u201d parameter then this parameter will use current time.")], custom_filter: Annotated[str, Field(default=None, description="Specify the custom filter for the search. For additional information please refer to the documentation portal.")], max_events_to_return: Annotated[str, Field(default=None, description="Specify how many events to return. Default: 50.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_search_log_events(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], log_group: Annotated[str, Field(..., description="Specify the name of the log group, where you want to search for events.")], log_streams: Annotated[OptionalStr, Field(default=None, description="Specify a comma-separated list of log streams, where you want to search for events.")], time_frame: Annotated[list[str] | None, Field(default=None, description="Specify a time frame for the search. If \u201cCustom\u201d is selected, you also need to provide \u201cStart Time\u201d.")], start_time: Annotated[OptionalStr, Field(default=None, description="Specify the start time for the search. This parameter is mandatory, if \u201cCustom\u201d is selected for the \u201cTime Frame\u201d parameter. Format: ISO 8601")], end_time: Annotated[OptionalStr, Field(default=None, description="Specify the end time for the search. Format: ISO 8601. If nothing is provided and \u201cCustom\u201d is selected for the \u201cTime Frame\u201d parameter then this parameter will use current time.")], custom_filter: Annotated[OptionalStr, Field(default=None, description="Specify the custom filter for the search. For additional information please refer to the documentation portal.")], max_events_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many events to return. Default: 50.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Search log events in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -105,22 +109,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_Search Log Events for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_Search Log Events for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_set_retention_policy(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], log_group: Annotated[str, Field(..., description="Specify the name of the log group for which you want to set the retention policy.")], retention_days: Annotated[List[str], Field(..., description="Specify for how many days the data should be retained in the log group.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_set_retention_policy(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], log_group: Annotated[str, Field(..., description="Specify the name of the log group for which you want to set the retention policy.")], retention_days: Annotated[list[str], Field(..., description="Specify for how many days the data should be retained in the log group.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Set the retention policy for log groups in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -146,7 +150,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -181,22 +185,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_Set Retention Policy for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_Set Retention Policy for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_delete_log_group(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], log_group_name: Annotated[str, Field(..., description="Specify the name of the log group that needs to be deleted.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_delete_log_group(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], log_group_name: Annotated[str, Field(..., description="Specify the name of the log group that needs to be deleted.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Delete a log group in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -222,7 +226,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -256,22 +260,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_Delete Log Group for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_Delete Log Group for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_delete_log_stream(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], log_group_name: Annotated[str, Field(..., description="Specify the name of the log group that contains the log stream.")], log_stream_name: Annotated[str, Field(..., description="Specify the name of the log stream that needs to be deleted.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_delete_log_stream(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], log_group_name: Annotated[str, Field(..., description="Specify the name of the log group that contains the log stream.")], log_stream_name: Annotated[str, Field(..., description="Specify the name of the log stream that needs to be deleted.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Delete a log stream in a log group in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -297,7 +301,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -332,22 +336,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_Delete Log Stream for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_Delete Log Stream for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_list_log_streams(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], log_groups: Annotated[str, Field(..., description="Specify a comma-separated list of group names for which you want to retrieve log streams.")], order_by: Annotated[List[str], Field(default=None, description="Specify how the log streams should be ordered.")], sort_order: Annotated[List[str], Field(default=None, description="Specify how the log streams should be sorted.")], max_streams_to_return: Annotated[str, Field(default=None, description="Specify how many streams to return per log group. Default: 50.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_list_log_streams(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], log_groups: Annotated[str, Field(..., description="Specify a comma-separated list of group names for which you want to retrieve log streams.")], order_by: Annotated[list[str] | None, Field(default=None, description="Specify how the log streams should be ordered.")], sort_order: Annotated[list[str] | None, Field(default=None, description="Specify how the log streams should be sorted.")], max_streams_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many streams to return per log group. Default: 50.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """List available log streams in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -373,7 +377,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -413,22 +417,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_List Log Streams for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_List Log Streams for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to AWS CloudWatch with parameters provided at the integration configuration page on Marketplace tab.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -454,7 +458,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -487,22 +491,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_Ping for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_Ping for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_create_log_stream(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], log_group: Annotated[str, Field(..., description="Specify the name of the log group, where you want to create a log stream.")], log_stream_name: Annotated[str, Field(..., description="Specify the name for the new log stream.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_create_log_stream(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], log_group: Annotated[str, Field(..., description="Specify the name of the log group, where you want to create a log stream.")], log_stream_name: Annotated[str, Field(..., description="Specify the name for the new log stream.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create a log stream for the log group in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -528,7 +532,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -563,22 +567,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_Create Log Stream for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_Create Log Stream for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_remove_retention_policy(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], log_group: Annotated[str, Field(..., description="Specify the name of the log group from which you want to remove the retention policy.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_remove_retention_policy(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], log_group: Annotated[str, Field(..., description="Specify the name of the log group from which you want to remove the retention policy.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Remove the retention policy from the log group in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -604,7 +608,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -638,22 +642,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_Remove Retention Policy for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_Remove Retention Policy for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_list_log_groups(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], max_groups_to_return: Annotated[str, Field(default=None, description="Specify how many groups to return. Default: 50.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_list_log_groups(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], max_groups_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many groups to return. Default: 50.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """List available log groups in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -679,7 +683,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -714,22 +718,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_List Log Groups for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_List Log Groups for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_cloud_watch_create_log_group(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], log_group_name: Annotated[str, Field(..., description="Specify the name for the new log group.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_cloud_watch_create_log_group(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], log_group_name: Annotated[str, Field(..., description="Specify the name for the new log group.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create a log group in AWS CloudWatch.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -755,7 +759,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSCloudWatch: {e}")
+            logger.error("Error fetching instance for AWSCloudWatch: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -789,8 +793,8 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSCloudWatch_Create Log Group for AWSCloudWatch: {e}")
+                logger.error("Error executing action AWSCloudWatch_Create Log Group for AWSCloudWatch: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSCloudWatch")
+            logger.warning("Warning: No active integration instance found for AWSCloudWatch")
             return {"Status": "Failed", "Message": "No active instance found."}

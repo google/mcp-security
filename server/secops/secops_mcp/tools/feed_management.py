@@ -14,9 +14,10 @@
 """Security Operations MCP tools for feed management."""
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _normalize_and_validate_resource_id
 
 
 # Configure logging
@@ -25,10 +26,10 @@ logger = logging.getLogger("secops-mcp")
 
 @server.tool(annotations={"readOnlyHint": True})
 async def list_feeds(
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """List all feeds configured in Chronicle.
 
     Retrieves a list of all feeds that are configured in the
@@ -105,10 +106,10 @@ async def list_feeds(
 @server.tool(annotations={"readOnlyHint": True})
 async def get_feed(
     feed_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Get detailed information about a specific feed.
 
     Retrieves complete configuration details for a specified feed by its ID,
@@ -151,6 +152,9 @@ async def get_feed(
         - Search for recent events from this feed using security events search
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Getting details for feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -174,11 +178,11 @@ async def get_feed(
 )
 async def create_feed(
     display_name: str,
-    feed_details: Dict[str, Any],
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    feed_details: dict[str, Any],
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Create a new feed in Chronicle.
 
     Creates a new feed configuration for ingesting security data into Chronicle.
@@ -255,12 +259,12 @@ async def create_feed(
 )
 async def update_feed(
     feed_id: str,
-    display_name: Optional[str] = None,
-    feed_details: Dict[str, Any] = None,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    display_name: str | None = None,
+    feed_details: dict[str, Any] | None = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Update an existing feed in Chronicle.
 
     Modifies the configuration of an existing feed in Chronicle. Can
@@ -313,6 +317,9 @@ async def update_feed(
         - Monitor the feed for any issues after the update
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Updating feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -335,10 +342,10 @@ async def update_feed(
 )
 async def enable_feed(
     feed_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Enable a inactive feed in Chronicle.
 
     Activates a feed that is currently in the INACTIVE state, allowing it
@@ -378,6 +385,9 @@ async def enable_feed(
         - Monitor the feed for any issues after enabling
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Enabling feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -405,10 +415,10 @@ async def enable_feed(
 )
 async def disable_feed(
     feed_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Disable an active feed in Chronicle.
 
     Stops data ingestion for a feed by setting its state to INACTIVE.
@@ -448,6 +458,9 @@ async def disable_feed(
         - Document the reason for disabling in your security operations runbook
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Disabling feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -475,10 +488,10 @@ async def disable_feed(
 )
 async def delete_feed(
     feed_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Delete a feed from Chronicle.
 
     Permanently removes a feed from Chronicle. This action cannot be undone
@@ -518,6 +531,9 @@ async def delete_feed(
         - Consider archiving historical data if needed
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Deleting feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
@@ -541,10 +557,10 @@ async def delete_feed(
 )
 async def generate_feed_secret(
     feed_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Generate authentication secret for a feed.
 
     Generates a new secret for https push feeds which do not support jwt tokens.
@@ -585,6 +601,9 @@ async def generate_feed_secret(
         - Set a reminder for next credential rotation
     """
     try:
+        feed_id = _normalize_and_validate_resource_id(
+            feed_id, collection="feeds", field_name="feed_id"
+        )
         logger.info(f"Generating secret for feed with ID: {feed_id}")
         chronicle = get_chronicle_client(project_id, customer_id, region)
 

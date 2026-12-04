@@ -72,6 +72,7 @@ READ_ONLY_TOOLS = [
     "get_rule_exclusion",
     "get_security_alert_by_id",
     "get_security_alerts",
+    "get_stats",
     "get_threat_intel",
     "get_watchlist",
     "list_curated_rule_set_deployments",
@@ -98,7 +99,7 @@ READ_ONLY_TOOLS = [
 
 
 def test_tool_catalog_coverage():
-    """Verify our test suites cover all 68 tools registered on the server."""
+    """Verify our test suites cover all 70 tools registered on the server."""
     tools = secops_server.server._tool_manager.list_tools()
     all_registered_names = {t.name for t in tools}
     tested_names = set(DESTRUCTIVE_TOOLS) | set(MUTATING_ADDITIVE_TOOLS) | set(READ_ONLY_TOOLS)
@@ -167,3 +168,14 @@ def test_read_only_tool_annotations(tool_name: str):
     assert tool is not None, f"Tool {tool_name} not found"
     assert tool.annotations is not None, f"Tool {tool_name} has no annotations"
     assert tool.annotations.readOnlyHint is True, f"Expected {tool_name} readOnlyHint=True"
+
+
+def test_get_stats_explicit_annotations():
+    """Verify get_stats declares read-only, non-destructive, idempotent, open-world hints."""
+    tool = secops_server.server._tool_manager.get_tool("get_stats")
+    assert tool is not None
+    assert isinstance(tool.annotations, ToolAnnotations)
+    assert tool.annotations.readOnlyHint is True
+    assert tool.annotations.destructiveHint is False
+    assert tool.annotations.idempotentHint is True
+    assert tool.annotations.openWorldHint is True

@@ -16,9 +16,10 @@
 import base64
 import json
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_log_type, _validate_resource_id
 
 
 # Configure logging
@@ -34,9 +35,9 @@ logger = logging.getLogger("secops-mcp")
 async def create_parser(
     log_type: str,
     parser_code: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
     validated_on_empty_logs: bool = True,
 ) -> str:
     """Create a new parser for a specific log type in Chronicle.
@@ -118,6 +119,7 @@ async def create_parser(
         - Create detection rules that leverage the parsed UDM fields.
     """
     try:
+        _validate_log_type(log_type)
         logger.info(f"Creating parser for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -153,9 +155,9 @@ async def create_parser(
 async def get_parser(
     log_type: str,
     parser_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
 ) -> str:
     """Get details of a specific parser in Chronicle.
 
@@ -205,6 +207,8 @@ async def get_parser(
         - Activate or deactivate the parser based on your requirements.
     """
     try:
+        _validate_log_type(log_type)
+        _validate_resource_id(parser_id, "parser_id")
         logger.info(f"Getting parser {parser_id} for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -250,13 +254,13 @@ async def get_parser(
 @server.tool(annotations={"readOnlyHint": True})
 async def list_parsers(
     log_type: str = "-",
-    page_size: Optional[int] = None,
-    page_token: Optional[str] = None,
-    filter: Optional[str] = None,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    page_size: int | None = None,
+    page_token: str | None = None,
+    filter: str | None = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """List parsers in Chronicle, optionally filtered by log type.
 
     Enumerates parsers deployed in the Chronicle tenant without needing a parser ID
@@ -317,6 +321,7 @@ async def list_parsers(
         - Use `activate_parser` / `deactivate_parser` to manage parser lifecycle.
     """
     try:
+        _validate_log_type(log_type, allow_wildcard=True)
         logger.info(f"Listing parsers for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -359,9 +364,9 @@ async def list_parsers(
 async def activate_parser(
     log_type: str,
     parser_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
 ) -> str:
     """Activate a parser for a specific log type in Chronicle.
 
@@ -411,6 +416,8 @@ async def activate_parser(
         - Set up monitoring for the log type to ensure continued parsing success.
     """
     try:
+        _validate_log_type(log_type)
+        _validate_resource_id(parser_id, "parser_id")
         logger.info(f"Activating parser {parser_id} for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -443,9 +450,9 @@ async def activate_parser(
 async def deactivate_parser(
     log_type: str,
     parser_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
 ) -> str:
     """Deactivate a parser for a specific log type in Chronicle.
 
@@ -499,6 +506,8 @@ async def deactivate_parser(
         - Document the reason for deactivation for operational tracking.
     """
     try:
+        _validate_log_type(log_type)
+        _validate_resource_id(parser_id, "parser_id")
         logger.info(f"Deactivating parser {parser_id} for log type: {log_type}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -526,11 +535,11 @@ async def deactivate_parser(
 async def run_parser_against_sample_logs(
     log_type: str,
     parser_code: str,
-    sample_logs: List[str],
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-    parser_extension_code: Optional[str] = None,
+    sample_logs: list[str],
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+    parser_extension_code: str | None = None,
     statedump_allowed: bool = False,
 ) -> str:
     """Run a parser against sample logs to test parsing logic.
@@ -627,6 +636,7 @@ async def run_parser_against_sample_logs(
         - Ingest real logs using `ingest_raw_log` and verify parsing works in production.
     """
     try:
+        _validate_log_type(log_type)
         logger.info(
             f"Running parser test for log type: {log_type} with {len(sample_logs)} sample logs"
         )

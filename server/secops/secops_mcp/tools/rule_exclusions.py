@@ -15,9 +15,10 @@
 
 import logging
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _normalize_and_validate_resource_id
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -33,10 +34,10 @@ async def create_rule_exclusion(
     display_name: str,
     refinement_type: str,
     query: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Create a new rule exclusion in Chronicle SIEM.
 
     Creates a rule exclusion to filter out false positives or exclude
@@ -135,10 +136,10 @@ async def create_rule_exclusion(
 @server.tool(annotations={"readOnlyHint": True})
 async def get_rule_exclusion(
     exclusion_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Get detailed information about a specific rule exclusion.
 
     Retrieves complete configuration and details for a rule exclusion
@@ -199,6 +200,11 @@ async def get_rule_exclusion(
         - Export exclusion data for documentation or analysis.
     """
     try:
+        exclusion_id = _normalize_and_validate_resource_id(
+            exclusion_id,
+            collection="findingsRefinements",
+            field_name="exclusion_id",
+        )
         logger.info(f"Getting rule exclusion details: {exclusion_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -222,12 +228,12 @@ async def get_rule_exclusion(
 
 @server.tool(annotations={"readOnlyHint": True})
 async def list_rule_exclusions(
-    page_size: Optional[int] = None,
-    page_token: Optional[str] = None,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    page_size: int | None = None,
+    page_token: str | None = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """List all rule exclusions in Chronicle SIEM.
 
     Retrieves a list of all rule exclusions configured in Chronicle
@@ -327,13 +333,13 @@ async def list_rule_exclusions(
 )
 async def patch_rule_exclusion(
     exclusion_id: str,
-    display_name: Optional[str] = None,
-    query: Optional[str] = None,
-    update_mask: Optional[str] = None,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    display_name: str | None = None,
+    query: str | None = None,
+    update_mask: str | None = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Update an existing rule exclusion in Chronicle SIEM.
 
     Updates exclusion properties including display name and query.
@@ -403,6 +409,11 @@ async def patch_rule_exclusion(
         - Test exclusion effectiveness with sample events.
     """
     try:
+        exclusion_id = _normalize_and_validate_resource_id(
+            exclusion_id,
+            collection="findingsRefinements",
+            field_name="exclusion_id",
+        )
         logger.info(f"Patching rule exclusion: {exclusion_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -436,11 +447,11 @@ async def update_rule_exclusion_deployment(
     exclusion_id: str,
     enabled: bool,
     archived: bool,
-    detection_exclusion_application: Dict[str, Any],
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    detection_exclusion_application: dict[str, Any],
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Manage deployment settings for a rule exclusion.
 
     Updates exclusion deployment configuration including enable/disable
@@ -522,6 +533,11 @@ async def update_rule_exclusion_deployment(
         - Review rule detections to ensure proper filtering.
     """
     try:
+        exclusion_id = _normalize_and_validate_resource_id(
+            exclusion_id,
+            collection="findingsRefinements",
+            field_name="exclusion_id",
+        )
         logger.info(
             f"Updating rule exclusion deployment: {exclusion_id} "
             f"(enabled={enabled}, archived={archived})"
@@ -554,10 +570,10 @@ async def compute_rule_exclusion_activity(
     exclusion_id: str,
     start_time: datetime,
     end_time: datetime,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Calculate activity statistics for a rule exclusion.
 
     Computes statistics showing how many events were excluded by this
@@ -633,6 +649,11 @@ async def compute_rule_exclusion_activity(
         - Generate reports on false positive reduction.
     """
     try:
+        exclusion_id = _normalize_and_validate_resource_id(
+            exclusion_id,
+            collection="findingsRefinements",
+            field_name="exclusion_id",
+        )
         logger.info(
             f"Computing rule exclusion activity for {exclusion_id} from "
             f"{start_time} to {end_time}"

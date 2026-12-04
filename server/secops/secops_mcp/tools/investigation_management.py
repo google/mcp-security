@@ -14,10 +14,10 @@
 """Security Operations MCP tools for investigation management."""
 
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
-
+from secops_mcp.utils import _normalize_and_validate_resource_id
 
 logger = logging.getLogger("secops-mcp")
 
@@ -25,11 +25,11 @@ logger = logging.getLogger("secops-mcp")
 @server.tool(annotations={"readOnlyHint": True})
 async def list_investigations(
     page_size: int = 50,
-    page_token: Optional[str] = None,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    page_token: str | None = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """List all investigations in Chronicle instance.
 
     Retrieves a paginated list of all investigations with their status,
@@ -76,29 +76,31 @@ async def list_investigations(
     """
     try:
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        print(f"Listing investigations (page_size={page_size})...")
+        logger.info("Listing investigations (page_size=%s)...", page_size)
 
         result = chronicle.list_investigations(
             page_size=page_size, page_token=page_token
         )
 
         investigations = result.get("investigations", [])
-        print(f"Successfully retrieved {len(investigations)} investigation(s)")
+        logger.info(
+            "Successfully retrieved %s investigation(s)", len(investigations)
+        )
         return result
 
     except Exception as e:
-        error_msg = f"Error listing investigations: {str(e)}"
-        print(error_msg)
+        error_msg = f"Error listing investigations: {e}"
+        logger.error("Error listing investigations: %s", e, exc_info=True)
         return {"error": error_msg}
 
 
 @server.tool(annotations={"readOnlyHint": True})
 async def get_investigation(
     investigation_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Retrieve specific investigation by ID.
 
     Gets detailed information for a specific investigation including status,
@@ -148,27 +150,37 @@ async def get_investigation(
                 )
             }
 
+        clean_investigation_id = _normalize_and_validate_resource_id(
+            investigation_id,
+            collection="investigations",
+            field_name="investigation_id",
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        print(f"Retrieving investigation: {investigation_id}...")
+        logger.info("Retrieving investigation: %s...", clean_investigation_id)
 
         investigation = chronicle.get_investigation(
-            investigation_id=investigation_id
+            investigation_id=clean_investigation_id
         )
 
         if not investigation:
             return {
-                "error": f"Investigation not found: {investigation_id}",
-                "investigation_id": investigation_id,
+                "error": f"Investigation not found: {clean_investigation_id}",
+                "investigation_id": clean_investigation_id,
             }
 
-        print(f"Successfully retrieved investigation: {investigation_id}")
+        logger.info(
+            "Successfully retrieved investigation: %s", clean_investigation_id
+        )
         return investigation
 
     except Exception as e:
-        error_msg = (
-            f"Error retrieving investigation {investigation_id}: {str(e)}"
+        error_msg = f"Error retrieving investigation {investigation_id}: {e}"
+        logger.error(
+            "Error retrieving investigation %s: %s",
+            investigation_id,
+            e,
+            exc_info=True,
         )
-        print(error_msg)
         return {"error": error_msg}
 
 
@@ -180,10 +192,10 @@ async def get_investigation(
 )
 async def trigger_investigation(
     alert_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Create new investigation for a specific alert.
 
     Triggers automated investigation analysis for a given alert. Returns
@@ -230,22 +242,25 @@ async def trigger_investigation(
                 "error": "alert_id parameter is required and cannot be empty"
             }
 
+        clean_alert_id = _normalize_and_validate_resource_id(
+            alert_id, collection="alerts", field_name="alert_id"
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
-        print(f"Triggering investigation for alert: {alert_id}...")
+        logger.info("Triggering investigation for alert: %s...", clean_alert_id)
 
-        investigation = chronicle.trigger_investigation(alert_id=alert_id)
+        investigation = chronicle.trigger_investigation(alert_id=clean_alert_id)
 
         if not investigation:
             return {
                 "error": (
-                    f"Failed to trigger investigation for alert: {alert_id}"
+                    f"Failed to trigger investigation for alert: {clean_alert_id}"
                 ),
-                "alert_id": alert_id,
+                "alert_id": clean_alert_id,
             }
 
         result = {
             "message": "Successfully triggered investigation",
-            "alert_id": alert_id,
+            "alert_id": clean_alert_id,
             "investigation": {
                 "name": investigation.get("name"),
                 "display_name": investigation.get("displayName"),
@@ -255,27 +270,32 @@ async def trigger_investigation(
             },
         }
 
-        print(f"Successfully triggered investigation for alert: {alert_id}")
+        logger.info(
+            "Successfully triggered investigation for alert: %s", clean_alert_id
+        )
         return result
 
     except Exception as e:
-        error_msg = (
-            f"Error triggering investigation for alert {alert_id}: {str(e)}"
+        error_msg = f"Error triggering investigation for alert {alert_id}: {e}"
+        logger.error(
+            "Error triggering investigation for alert %s: %s",
+            alert_id,
+            e,
+            exc_info=True,
         )
-        print(error_msg)
         return {"error": error_msg}
 
 
 @server.tool(annotations={"readOnlyHint": True})
 async def fetch_associated_investigations(
     detection_type: str,
-    alert_ids: Optional[List[str]] = None,
-    case_ids: Optional[List[str]] = None,
+    alert_ids: list[str] | None = None,
+    case_ids: list[str] | None = None,
     association_limit_per_detection: int = 5,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Retrieve investigations associated with alerts or cases.
 
     Fetches investigations linked to specific alerts or cases. Supports
@@ -362,19 +382,41 @@ async def fetch_associated_investigations(
                 )
             }
 
+        clean_alert_ids = (
+            [
+                _normalize_and_validate_resource_id(
+                    item, collection="alerts", field_name="alert_id"
+                )
+                for item in alert_ids
+            ]
+            if alert_ids
+            else None
+        )
+        clean_case_ids = (
+            [
+                _normalize_and_validate_resource_id(
+                    item, collection="cases", field_name="case_id"
+                )
+                for item in case_ids
+            ]
+            if case_ids
+            else None
+        )
+
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
         detection_label = "alert" if is_alert_type else "case"
-        ids = alert_ids if is_alert_type else case_ids
-        print(
-            f"Fetching investigations for {len(ids)} "
-            f"{detection_label}(s)..."
+        ids = clean_alert_ids if is_alert_type else clean_case_ids
+        logger.info(
+            "Fetching investigations for %s %s(s)...",
+            len(ids),
+            detection_label,
         )
 
         result = chronicle.fetch_associated_investigations(
             detection_type=detection_type,
-            alert_ids=alert_ids,
-            case_ids=case_ids,
+            alert_ids=clean_alert_ids,
+            case_ids=clean_case_ids,
             association_limit_per_detection=association_limit_per_detection,
         )
 
@@ -414,14 +456,19 @@ async def fetch_associated_investigations(
             "associations": associations_dict,
         }
 
-        print(
-            f"Successfully retrieved {total_investigations} "
-            f"investigation(s) for {len(associations_dict)} "
-            f"{detection_label}(s)"
+        logger.info(
+            "Successfully retrieved %s investigation(s) for %s %s(s)",
+            total_investigations,
+            len(associations_dict),
+            detection_label,
         )
         return response
 
     except Exception as e:
-        error_msg = f"Error fetching associated investigations: {str(e)}"
-        print(error_msg)
+        error_msg = f"Error fetching associated investigations: {e}"
+        logger.error(
+            "Error fetching associated investigations: %s",
+            e,
+            exc_info=True,
+        )
         return {"error": error_msg}

@@ -14,9 +14,10 @@
 """Security Operations MCP tools for watchlist management."""
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_resource_id
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -33,10 +34,10 @@ async def create_watchlist(
     display_name: str,
     multiplying_factor: float,
     description: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Create a new watchlist in Chronicle SIEM.
 
     Creates a watchlist for managing entity risk scores and monitoring
@@ -105,6 +106,7 @@ async def create_watchlist(
         - Adjust risk multipliers based on threat intelligence updates.
     """
     try:
+        _validate_resource_id(name, "name")
         logger.info(
             f"Creating watchlist: {name} with multiplier "
             f"{multiplying_factor}"
@@ -135,15 +137,15 @@ async def create_watchlist(
 )
 async def update_watchlist(
     watchlist_id: str,
-    display_name: Optional[str] = None,
-    description: Optional[str] = None,
-    multiplying_factor: Optional[float] = None,
-    entity_population_mechanism: Optional[Dict[str, Any]] = None,
-    watchlist_user_preferences: Optional[Dict[str, Any]] = None,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    display_name: str | None = None,
+    description: str | None = None,
+    multiplying_factor: float | None = None,
+    entity_population_mechanism: dict[str, Any] | None = None,
+    watchlist_user_preferences: dict[str, Any] | None = None,
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Update an existing watchlist in Chronicle SIEM.
 
     Updates watchlist properties including display name, description,
@@ -212,6 +214,7 @@ async def update_watchlist(
         - Communicate significant changes to security team members.
     """
     try:
+        _validate_resource_id(watchlist_id, "watchlist_id")
         logger.info(f"Updating watchlist: {watchlist_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -242,10 +245,10 @@ async def update_watchlist(
 async def delete_watchlist(
     watchlist_id: str,
     force: bool = False,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Delete a watchlist from Chronicle SIEM.
 
     Permanently removes a watchlist from Chronicle. Use the force parameter
@@ -309,6 +312,7 @@ async def delete_watchlist(
         - Review entity risk scores after watchlist removal.
     """
     try:
+        _validate_resource_id(watchlist_id, "watchlist_id")
         logger.info(f"Deleting watchlist: {watchlist_id} (force={force})")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -336,10 +340,10 @@ async def delete_watchlist(
 @server.tool(annotations={"readOnlyHint": True})
 async def get_watchlist(
     watchlist_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Get detailed information about a specific watchlist.
 
     Retrieves complete configuration and details for a watchlist by its ID,
@@ -396,6 +400,7 @@ async def get_watchlist(
         - Export watchlist data for reporting or analysis.
     """
     try:
+        _validate_resource_id(watchlist_id, "watchlist_id")
         logger.info(f"Getting watchlist details: {watchlist_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -416,13 +421,13 @@ async def get_watchlist(
 
 @server.tool(annotations={"readOnlyHint": True})
 async def list_watchlists(
-    page_size: Optional[int] = None,
-    page_token: Optional[str] = None,
+    page_size: int | None = None,
+    page_token: str | None = None,
     as_list: bool = False,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """List all watchlists in Chronicle SIEM.
 
     Retrieves a list of all watchlists configured in Chronicle with their
