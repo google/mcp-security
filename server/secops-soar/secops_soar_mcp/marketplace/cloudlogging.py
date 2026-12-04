@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the CloudLogging integration.
 
     @mcp.tool()
-    async def cloud_logging_execute_query(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], query: Annotated[str, Field(..., description="A query to find the logs for.")], project_id: Annotated[str, Field(default=None, description="The project ID to use in the integration. If you don't set a value for this parameter, the integration retrieves the project ID from your Google Cloud service account.")], organization_id: Annotated[str, Field(default=None, description="The organization ID to use in the integration.If you don't set a value for this parameter, the integration retrieves the project ID from your Google Cloud service account.")], time_frame: Annotated[List[str], Field(default=None, description="A period to retrieve the results from. If you select Custom, also configure the Start Time parameter.")], start_time: Annotated[str, Field(default=None, description="The start time to retrieve results. This parameter is required if you selected the Custom option for the Time Frame parameter. To configure this parameter, use the ISO 8601 format.")], end_time: Annotated[str, Field(default=None, description="The end time to retrieve results. If you don't set a value for this parameter and select the Custom option for the Time Frame parameter, the action uses the current time as the end time. To configure this parameter, use the ISO 8601 format.")], max_records_to_return: Annotated[str, Field(default=None, description="The maximum number of results to return. The default value is 50.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def cloud_logging_execute_query(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], query: Annotated[str, Field(..., description="A query to find the logs for.")], project_id: Annotated[OptionalStr, Field(default=None, description="The project ID to use in the integration. If you don't set a value for this parameter, the integration retrieves the project ID from your Google Cloud service account.")], organization_id: Annotated[OptionalStr, Field(default=None, description="The organization ID to use in the integration.If you don't set a value for this parameter, the integration retrieves the project ID from your Google Cloud service account.")], time_frame: Annotated[list[str] | None, Field(default=None, description="A period to retrieve the results from. If you select Custom, also configure the Start Time parameter.")], start_time: Annotated[OptionalStr, Field(default=None, description="The start time to retrieve results. This parameter is required if you selected the Custom option for the Time Frame parameter. To configure this parameter, use the ISO 8601 format.")], end_time: Annotated[OptionalStr, Field(default=None, description="The end time to retrieve results. If you don't set a value for this parameter and select the Custom option for the Time Frame parameter, the action uses the current time as the end time. To configure this parameter, use the ISO 8601 format.")], max_records_to_return: Annotated[OptionalStr, Field(default=None, description="The maximum number of results to return. The default value is 50.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Use the Execute Query action to execute custom queries in Cloud Logging.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for CloudLogging: {e}")
+            logger.error("Error fetching instance for CloudLogging: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -105,22 +109,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action CloudLogging_Execute Query for CloudLogging: {e}")
+                logger.error("Error executing action CloudLogging_Execute Query for CloudLogging: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for CloudLogging")
+            logger.warning("Warning: No active integration instance found for CloudLogging")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def cloud_logging_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def cloud_logging_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Use the Ping action to test connectivity to the Cloud Logging.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -146,7 +150,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for CloudLogging: {e}")
+            logger.error("Error fetching instance for CloudLogging: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -179,8 +183,8 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action CloudLogging_Ping for CloudLogging: {e}")
+                logger.error("Error executing action CloudLogging_Ping for CloudLogging: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for CloudLogging")
+            logger.warning("Warning: No active integration instance found for CloudLogging")
             return {"Status": "Failed", "Message": "No active instance found."}
