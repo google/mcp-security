@@ -16,24 +16,28 @@ from mcp.server.fastmcp import FastMCP
 from secops_soar_mcp.utils.consts import Endpoints
 from secops_soar_mcp.utils.models import ApiManualActionDataModel, EmailContent, TargetEntity
 import json
-from typing import Optional, List, Dict, Union, Annotated
+from typing import Annotated
 from pydantic import Field
 from secops_soar_mcp.utils.pydantic_list_field import PydanticListField
+from secops_soar_mcp.utils.optional_str import OptionalStr
+from logger_utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def register_tools(mcp: FastMCP):
     # This function registers all tools (actions) for the AWSGuardDuty integration.
 
     @mcp.tool()
-    async def aws_guard_duty_get_detector_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to retrieve. Comma separated values")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_get_detector_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to retrieve. Comma separated values")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Retrieve an Amazon GuardDuty detector specified by the detector ID.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -59,7 +63,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -93,22 +97,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Get Detector Details for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Get Detector Details for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_delete_a_trusted_ip_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to delete an IP set. This parameter can be found in the \u201cSettings\u201d tab.")], trusted_ip_list_i_ds: Annotated[str, Field(..., description="Specify the comma-separated list of ids of ips sets. Example: id_1,id_2")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_delete_a_trusted_ip_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to delete an IP set. This parameter can be found in the \u201cSettings\u201d tab.")], trusted_ip_list_i_ds: Annotated[str, Field(..., description="Specify the comma-separated list of ids of ips sets. Example: id_1,id_2")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Delete the IPSet specified by the Id.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -134,7 +138,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -169,22 +173,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Delete a Trusted IP list for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Delete a Trusted IP list for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_create_sample_findings(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector to create sample findings for.")], finding_types: Annotated[str, Field(default=None, description="The types of sample findings to generate. Comma separated values. If empty, example findings of all supported finding types will be generated. Types can be found in the UI at \u2018Findings\u2019 section under \u2018Finding Type\u2019 column")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_create_sample_findings(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector to create sample findings for.")], finding_types: Annotated[OptionalStr, Field(default=None, description="The types of sample findings to generate. Comma separated values. If empty, example findings of all supported finding types will be generated. Types can be found in the UI at \u2018Findings\u2019 section under \u2018Finding Type\u2019 column")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Generates example findings of types specified by the list of findings.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -210,7 +214,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -246,22 +250,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Create Sample Findings for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Create Sample Findings for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_delete_a_detector(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to delete.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_delete_a_detector(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to delete.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Delete an Amazon GuardDuty detector that is specified by the detector ID.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -287,7 +291,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -321,22 +325,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Delete a Detector for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Delete a Detector for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_get_all_trusted_ip_lists(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to list IP sets. This parameter can be found in the \"Settings\" tab.")], max_trusted_ip_lists_to_return: Annotated[str, Field(default=None, description="Specify how many Trusted IPs lists to return. Default is 50.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_get_all_trusted_ip_lists(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to list IP sets. This parameter can be found in the \"Settings\" tab.")], max_trusted_ip_lists_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many Trusted IPs lists to return. Default is 50.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get all trusted IP lists (IPSets) of the GuardDuty service specified by the detector ID.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -362,7 +366,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -400,22 +404,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Get all Trusted IP lists for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Get all Trusted IP lists for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_get_a_trusted_ip_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to get an IP set. This parameter can be found in the \"Settings\" tab.")], trusted_ip_list_i_ds: Annotated[str, Field(..., description="Specify the comma-separated list of ids of ips sets. Example: id_1,id_2.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_get_a_trusted_ip_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to get an IP set. This parameter can be found in the \"Settings\" tab.")], trusted_ip_list_i_ds: Annotated[str, Field(..., description="Specify the comma-separated list of ids of ips sets. Example: id_1,id_2.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get details about a trusted IP list in AWS GuardDuty.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -441,7 +445,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -476,22 +480,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Get a Trusted IP List for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Get a Trusted IP List for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_update_threat_intelligence_set(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to update a Threat Intelligence Set. This parameter can be found in the \"Settings\" tab.")], id: Annotated[str, Field(..., description="Specify the ID of the Threat Intelligence set that should be updated.")], active: Annotated[bool, Field(..., description="If enabled, the Threat Intelligence Set will be activated.")], name: Annotated[str, Field(default=None, description="Specify the new name of the Threat Intelligence Set.")], file_location: Annotated[str, Field(default=None, description="Specify a new URI location, where the file is located.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_update_threat_intelligence_set(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to update a Threat Intelligence Set. This parameter can be found in the \"Settings\" tab.")], id: Annotated[str, Field(..., description="Specify the ID of the Threat Intelligence set that should be updated.")], active: Annotated[bool, Field(..., description="If enabled, the Threat Intelligence Set will be activated.")], name: Annotated[OptionalStr, Field(default=None, description="Specify the new name of the Threat Intelligence Set.")], file_location: Annotated[OptionalStr, Field(default=None, description="Specify a new URI location, where the file is located.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update a threat intelligence set in AWS GuardDuty. Note: iam:PutRolePolicy permission.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -517,7 +521,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -557,22 +561,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Update Threat Intelligence Set for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Update Threat Intelligence Set for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_get_threat_intelligence_set_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to get threat intelligence sets details. This parameter can be found in the \"Settings\" tab.")], threat_intelligence_set_i_ds: Annotated[str, Field(..., description="Specify the comma-separated list of ids of threat intelligence sets. Example: id_1,id_2.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_get_threat_intelligence_set_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to get threat intelligence sets details. This parameter can be found in the \"Settings\" tab.")], threat_intelligence_set_i_ds: Annotated[str, Field(..., description="Specify the comma-separated list of ids of threat intelligence sets. Example: id_1,id_2.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Get details about a threat intelligence set in AWS GuardDuty.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -598,7 +602,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -635,22 +639,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Get Threat Intelligence Set Details for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Get Threat Intelligence Set Details for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_archive_findings(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector.")], finding_i_ds: Annotated[str, Field(..., description="The IDs of the findings that you want to archive. Comma separated ids.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_archive_findings(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector.")], finding_i_ds: Annotated[str, Field(..., description="The IDs of the findings that you want to archive. Comma separated ids.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Archive GuardDuty findings that are specified by finding IDs.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -676,7 +680,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -713,22 +717,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Archive Findings for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Archive Findings for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_unarchive_findings(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector.")], finding_i_ds: Annotated[str, Field(..., description="The IDs of the findings that you want to unarchive. Comma separated ids.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_unarchive_findings(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector.")], finding_i_ds: Annotated[str, Field(..., description="The IDs of the findings that you want to unarchive. Comma separated ids.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Unarchive GuardDuty findings that are specified by finding IDs.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -754,7 +758,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -789,22 +793,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Unarchive Findings for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Unarchive Findings for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_update_a_trusted_ip_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to update a Trusted IP List. This parameter can be found in the \"Settings\" tab.")], trusted_ip_list_id: Annotated[str, Field(..., description="Specify the ID of the Trusted IP List that should be updated.")], activate: Annotated[bool, Field(..., description="If enabled, the Trusted IP List will be activated.")], name: Annotated[str, Field(default=None, description="Specify the new name of the Trusted IP List.")], file_location: Annotated[str, Field(default=None, description="Specify a new URI location, where the file is located.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_update_a_trusted_ip_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to update a Trusted IP List. This parameter can be found in the \"Settings\" tab.")], trusted_ip_list_id: Annotated[str, Field(..., description="Specify the ID of the Trusted IP List that should be updated.")], activate: Annotated[bool, Field(..., description="If enabled, the Trusted IP List will be activated.")], name: Annotated[OptionalStr, Field(default=None, description="Specify the new name of the Trusted IP List.")], file_location: Annotated[OptionalStr, Field(default=None, description="Specify a new URI location, where the file is located.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update a trusted IP list in AWS GuardDuty.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -830,7 +834,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -872,22 +876,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Update a Trusted IP List for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Update a Trusted IP List for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_list_detectors(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], max_detectors_to_return: Annotated[str, Field(default=None, description="Specify how many detectors to return. Default is 50.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_list_detectors(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], max_detectors_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many detectors to return. Default is 50.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Lists detectorIds of all the existing Amazon GuardDuty detector resources.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -913,7 +917,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -948,22 +952,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_List Detectors for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_List Detectors for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_ping(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Test connectivity to AWS GuardDuty with parameters provided at the integration configuration page on Marketplace tab.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -989,7 +993,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1022,22 +1026,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Ping for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Ping for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_update_findings_feedback(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector associated with the findings to update feedback for.")], useful: Annotated[bool, Field(..., description="The feedback for the finding.")], findings_i_ds: Annotated[str, Field(..., description="The IDs of the findings that you want to mark as useful or not useful. Comma separated values.")], comment: Annotated[str, Field(default=None, description="Additional feedback about the GuardDuty findings.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_update_findings_feedback(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector associated with the findings to update feedback for.")], useful: Annotated[bool, Field(..., description="The feedback for the finding.")], findings_i_ds: Annotated[str, Field(..., description="The IDs of the findings that you want to mark as useful or not useful. Comma separated values.")], comment: Annotated[OptionalStr, Field(default=None, description="Additional feedback about the GuardDuty findings.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Mark the specified Amazon GuardDuty findings as useful or not useful.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1063,7 +1067,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1103,22 +1107,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Update Findings Feedback for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Update Findings Feedback for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_create_threat_intelligence_set(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to create a Threat Intelligence Set. This parameter can be found in the \"Settings\" tab.")], name: Annotated[str, Field(..., description="Specify the name of the Threat Intelligence Set.")], file_format: Annotated[List[str], Field(..., description="Select the format of the file that should be used to create a threat intelligence set.")], file_location: Annotated[str, Field(..., description="Specify the URI location, where the file is located.")], active: Annotated[bool, Field(..., description="If enabled, the newly created Threat Intelligence Set will be activated.")], tags: Annotated[str, Field(default=None, description="Specify additional tags that should be added to the Threat Intelligence Set. Format: key_1:value_1,key_2:value_1.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_create_threat_intelligence_set(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to create a Threat Intelligence Set. This parameter can be found in the \"Settings\" tab.")], name: Annotated[str, Field(..., description="Specify the name of the Threat Intelligence Set.")], file_format: Annotated[list[str], Field(..., description="Select the format of the file that should be used to create a threat intelligence set.")], file_location: Annotated[str, Field(..., description="Specify the URI location, where the file is located.")], active: Annotated[bool, Field(..., description="If enabled, the newly created Threat Intelligence Set will be activated.")], tags: Annotated[OptionalStr, Field(default=None, description="Specify additional tags that should be added to the Threat Intelligence Set. Format: key_1:value_1,key_2:value_1.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Create a threat intelligence set in AWS GuardDuty. Note: iam:PutRolePolicy permission. Maximum number of Threat Intel sets is 6.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1144,7 +1148,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1184,22 +1188,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Create Threat Intelligence Set for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Create Threat Intelligence Set for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_list_threat_intelligence_sets(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to list threat intelligence sets. This parameter can be found in the \"Settings\" tab.")], max_threat_intelligence_sets_to_return: Annotated[str, Field(default=None, description="Specify how many threat intelligence sets to return. Default is 50.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_list_threat_intelligence_sets(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to list threat intelligence sets. This parameter can be found in the \"Settings\" tab.")], max_threat_intelligence_sets_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many threat intelligence sets to return. Default is 50.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """List available threat intelligence sets in AWS GuardDuty.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1225,7 +1229,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1263,22 +1267,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_List Threat Intelligence Sets for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_List Threat Intelligence Sets for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_update_a_detector(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to update.")], enable: Annotated[bool, Field(default=None, description="Specifies whether the detector should be enabled")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_update_a_detector(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to update.")], enable: Annotated[bool | None, Field(default=None, description="Specifies whether the detector should be enabled")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Update the Amazon GuardDuty detector specified by the detector ID.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1304,7 +1308,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1340,22 +1344,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Update a Detector for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Update a Detector for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_create_a_trusted_ip_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to create a Trusted IP List. This parameter can be found in the \"Settings\" tab.")], name: Annotated[str, Field(..., description="Specify the name of the Trusted IP List.")], file_format: Annotated[List[str], Field(..., description="Select the format of the file that should be used to create a Trusted IP List.")], file_location: Annotated[str, Field(..., description="Specify the URI location, where the file is located.")], activate: Annotated[bool, Field(..., description="If enabled, the newly created Trusted IP List will be activated.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_create_a_trusted_ip_list(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to create a Trusted IP List. This parameter can be found in the \"Settings\" tab.")], name: Annotated[str, Field(..., description="Specify the name of the Trusted IP List.")], file_format: Annotated[list[str], Field(..., description="Select the format of the file that should be used to create a Trusted IP List.")], file_location: Annotated[str, Field(..., description="Specify the URI location, where the file is located.")], activate: Annotated[bool, Field(..., description="If enabled, the newly created Trusted IP List will be activated.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Creates a new list of trusted IP addresses (IPSet) that were white listed for secure communication with AWS infrastructure and applications. Note: Only 1 Trusted IP set can be created and activated. GuardDuty doesn't generate findings for IP addresses that are included in IPSets. Only users from the master account can use this operation.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1381,7 +1385,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1421,22 +1425,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Create a Trusted IP List for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Create a Trusted IP List for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_create_a_detector(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], enable: Annotated[bool, Field(..., description="Specifies whether the detector is to be enabled")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_create_a_detector(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], enable: Annotated[bool, Field(..., description="Specifies whether the detector is to be enabled")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Creates a single Amazon GuardDuty detector. A detector is a resource that represents the GuardDuty service.You can have only one detector per account per Region.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1462,7 +1466,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1496,22 +1500,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Create a Detector for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Create a Detector for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_get_finding_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], finding_i_ds: Annotated[str, Field(..., description="The IDs of the findings that you want to retrieve. Comma separated ids.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to retrieve.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_get_finding_details(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], finding_i_ds: Annotated[str, Field(..., description="The IDs of the findings that you want to retrieve. Comma separated ids.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to retrieve.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Return detailed information about a finding in AWS Guard Duty.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1537,7 +1541,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1574,22 +1578,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Get Finding Details for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Get Finding Details for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_list_findings_for_a_detector(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to retrieve.")], max_findings_to_return: Annotated[str, Field(default=None, description="Specify how many detectors to return. Default is 50.")], sort_by: Annotated[str, Field(default=None, description="Represents the finding attribute (for example, accountId) to sort findings by.")], order_by: Annotated[List[str], Field(default=None, description="The order by which the sorted findings are to be displayed.")], aws_region: Annotated[str, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_list_findings_for_a_detector(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="The unique ID of the detector that you want to retrieve.")], max_findings_to_return: Annotated[OptionalStr, Field(default=None, description="Specify how many detectors to return. Default is 50.")], sort_by: Annotated[OptionalStr, Field(default=None, description="Represents the finding attribute (for example, accountId) to sort findings by.")], order_by: Annotated[list[str] | None, Field(default=None, description="The order by which the sorted findings are to be displayed.")], aws_region: Annotated[OptionalStr, Field(default=None, description="Optionally specify the AWS Region to be used in the action that can be different from the default region specified in the integration configuration page.")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Lists all Amazon GuardDuty findings for the specified detector ID.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1615,7 +1619,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1657,22 +1661,22 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_List Findings for a Detector for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_List Findings for a Detector for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
 
     @mcp.tool()
-    async def aws_guard_duty_delete_threat_intelligence_set(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[List[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to get threat intelligence sets details. This parameter can be found in the \u201cSettings\u201d tab.")], threat_intelligence_set_i_ds: Annotated[str, Field(..., description="Specify the comma-separated list of ids of threat intelligence sets. Example: id_1,id_2")], target_entities: Annotated[List[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
+    async def aws_guard_duty_delete_threat_intelligence_set(case_id: Annotated[str, Field(..., description="The ID of the case.")], alert_group_identifiers: Annotated[list[str], Field(..., description="Identifiers for the alert groups.")], detector_id: Annotated[str, Field(..., description="Specify the detector ID that should be used to get threat intelligence sets details. This parameter can be found in the \u201cSettings\u201d tab.")], threat_intelligence_set_i_ds: Annotated[str, Field(..., description="Specify the comma-separated list of ids of threat intelligence sets. Example: id_1,id_2")], target_entities: Annotated[list[TargetEntity], PydanticListField(TargetEntity, description="Optional list of specific target entities (Identifier, EntityType) to run the action on.")], scope: Annotated[str, Field(default="All entities", description="Defines the scope for the action.")]) -> dict:
         """Delete a threat intelligence set in AWS GuardDuty.
 
         Returns:
             dict: A dictionary containing the result of the action execution.
         """
-        final_target_entities: Optional[List[TargetEntity]] = None
-        final_scope: Optional[str] = None
-        is_predefined_scope: Optional[bool] = None
+        final_target_entities: list[TargetEntity] | None = None
+        final_scope: str | None = None
+        is_predefined_scope: bool | None = None
     
         if target_entities:
             # Specific target entities provided, ignore scope parameter
@@ -1698,7 +1702,7 @@ def register_tools(mcp: FastMCP):
             )
             instances = instance_response.get("integration_instances", [])
         except Exception as e:
-            print(f"Error fetching instance for AWSGuardDuty: {e}")
+            logger.error("Error fetching instance for AWSGuardDuty: %s", e)
             return {"Status": "Failed", "Message": f"Error fetching instance: {e}"}
     
         if instances:
@@ -1733,8 +1737,8 @@ def register_tools(mcp: FastMCP):
                 )
                 return execution_response
             except Exception as e:
-                print(f"Error executing action AWSGuardDuty_Delete Threat Intelligence Set for AWSGuardDuty: {e}")
+                logger.error("Error executing action AWSGuardDuty_Delete Threat Intelligence Set for AWSGuardDuty: %s", e)
                 return {"Status": "Failed", "Message": f"Error executing action: {e}"}
         else:
-            print(f"Warning: No active integration instance found for AWSGuardDuty")
+            logger.warning("Warning: No active integration instance found for AWSGuardDuty")
             return {"Status": "Failed", "Message": "No active instance found."}
