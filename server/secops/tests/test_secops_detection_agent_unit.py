@@ -37,9 +37,18 @@ from secops_mcp.tools.detection_agent import (
 from secops_mcp.tools.security_rules import get_rule
 
 
+ACTIVE_INSTANCE_ID = (
+    "projects/test-proj/locations/us/instances/a1b2c3d4-e5f6-4321-abcd-ef1234567890"
+)
+
+
 @pytest.fixture
 def mock_chronicle_client():
     client = MagicMock()
+    client.project_id = "test-proj"
+    client.region = "us"
+    client.customer_id = "a1b2c3d4-e5f6-4321-abcd-ef1234567890"
+    client.instance_id = ACTIVE_INSTANCE_ID
     return client
 
 
@@ -458,8 +467,9 @@ async def test_evaluate_rule_coverage_aliases_and_wrapped_dict(mock_get_client):
 @pytest.mark.asyncio
 async def test_get_operation_success(mock_get_client):
     """Test get_operation successfully polls an LRO."""
+    canonical_name = f"{ACTIVE_INSTANCE_ID}/operations/dea-12345"
     expected_response = {
-        "name": "projects/p/locations/l/instances/i/operations/dea-12345",
+        "name": canonical_name,
         "done": True,
         "response": {"coverage_results": [{"matched_rule": "rule-1"}]},
     }
@@ -468,9 +478,7 @@ async def test_get_operation_success(mock_get_client):
         "secops_mcp.tools.detection_agent.chronicle_request",
         return_value=expected_response,
     ) as mock_request:
-        result = await get_operation(
-            name="projects/p/locations/l/instances/i/operations/dea-12345"
-        )
+        result = await get_operation(name=canonical_name)
         assert result == expected_response
         mock_request.assert_called_once_with(
             mock_get_client,
@@ -480,6 +488,87 @@ async def test_get_operation_success(mock_get_client):
             timeout=60,
             error_message="Failed to get operation status",
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "bad_name",
+    [
+        "../rules/ru_123",
+        "operations/../../rules/ru_123",
+        "operations/dea-1/extra",
+        "rules/ru_123",
+        f"{ACTIVE_INSTANCE_ID}/rules/ru_123",
+        "dea-123?alt=media",
+        "dea-123#frag",
+        "dea-123%2f..%2frules",
+        "dea-123\nX-Test: 1",
+        "dea-123\x00",
+        "projects/test-proj/locations/dev/instances/a1b2c3d4-e5f6-4321-abcd-ef1234567890/operations/dea-1",
+    ],
+)
+async def test_get_operation_rejects_invalid_names_before_client_init(bad_name):
+    """Malformed or out-of-collection operation names fail before client initialization."""
+    with patch(
+        "secops_mcp.tools.detection_agent.get_chronicle_client"
+    ) as mock_client:
+        res = await get_operation(name=bad_name)
+    assert "error" in res
+    assert "Invalid operation_name format" in res["error"]
+    mock_client.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "other_name",
+    [
+        "projects/other-proj/locations/us/instances/a1b2c3d4-e5f6-4321-abcd-ef1234567890/operations/dea-12345",
+        "projects/test-proj/locations/europe/instances/a1b2c3d4-e5f6-4321-abcd-ef1234567890/operations/dea-12345",
+        "projects/test-proj/locations/us/instances/b2c3d4e5-f6a7-4321-abcd-1234567890ab/operations/dea-12345",
+    ],
+)
+async def test_get_operation_rejects_cross_instance_canonical_name(
+    mock_get_client, other_name
+):
+    """Canonical operation names referencing another Chronicle instance are rejected."""
+    with patch(
+        "secops_mcp.tools.detection_agent.chronicle_request"
+    ) as mock_request:
+        res = await get_operation(name=other_name)
+    assert "error" in res
+    assert "active Chronicle instance" in res["error"]
+    mock_request.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_get_operation_sdk_method_receives_validated_name():
+    """SDK get_operation path uses canonical active-instance name and rejects mismatches."""
+
+    class _FakeChronicleWithGetOp:
+        instance_id = ACTIVE_INSTANCE_ID
+
+        def __init__(self):
+            self.calls = []
+
+        def get_operation(self, name: str):
+            self.calls.append(name)
+            return {"name": name, "done": True}
+
+    fake = _FakeChronicleWithGetOp()
+    with patch(
+        "secops_mcp.tools.detection_agent.get_chronicle_client",
+        return_value=fake,
+    ):
+        ok = await get_operation(name="dea-777")
+        assert ok == {"name": f"{ACTIVE_INSTANCE_ID}/operations/dea-777", "done": True}
+        assert fake.calls == [f"{ACTIVE_INSTANCE_ID}/operations/dea-777"]
+
+        denied = await get_operation(
+            name="projects/other-proj/locations/us/instances/a1b2c3d4-e5f6-4321-abcd-ef1234567890/operations/dea-777"
+        )
+        assert "error" in denied
+        assert "active Chronicle instance" in denied["error"]
+        assert len(fake.calls) == 1
 
 
 @pytest.mark.asyncio
@@ -660,3 +749,15 @@ async def test_get_rule_alias():
         )
         assert result == mock_rule
         mock_client.get_rule.assert_called_once_with("ru_12345")
+
+
+@pytest.mark.asyncio
+async def test_get_rule_rejects_invalid_rule_id():
+    """get_rule validates rule_id before initializing Chronicle client."""
+    with patch(
+        "secops_mcp.tools.security_rules.get_chronicle_client"
+    ) as mock_client:
+        res = await get_rule(rule_id="../other")
+    assert "error" in res
+    assert "Invalid rule_id format" in res["error"]
+    mock_client.assert_not_called()

@@ -234,10 +234,10 @@ async def get_detection_rule(
 @server.tool()
 async def get_rule(
     rule_id: str,
-    project_id: Optional[str] = None,
-    customer_id: Optional[str] = None,
-    region: Optional[str] = None,
-) -> Dict[str, Any]:
+    project_id: str | None = None,
+    customer_id: str | None = None,
+    region: str | None = None,
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
     """Retrieve the complete definition and metadata of a specific detection rule from Chronicle SIEM.
 
     Alias for `get_detection_rule`, providing parity with Remote MCP tool naming conventions.

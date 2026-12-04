@@ -836,6 +836,8 @@ The service account or user credentials need the following Chronicle roles:
         - `project_id` (optional): Google Cloud project ID (defaults to environment config).
         - `customer_id` (optional): Chronicle customer ID (defaults to environment config).
         - `region` (optional): Chronicle region (defaults to environment config or 'us').
+    - **Returns:** Dictionary containing investigation associations grouped by detection ID, with verdict and confidence information.
+
 ### Detection Engineering Agent Tools
 
 Tools for automating the Detection Engineering lifecycle using Chronicle's Agentic Detection Engineering (ADE) APIs:

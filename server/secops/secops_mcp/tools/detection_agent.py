@@ -20,6 +20,7 @@ from typing import Any
 from secops.chronicle.utils.request_utils import chronicle_request
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _normalize_and_validate_resource_id
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -511,21 +512,49 @@ async def get_operation(
     """
     try:
         raw_name = name or operation_name or operationName
-        if not raw_name or not raw_name.strip():
+        if not isinstance(raw_name, str) or not raw_name.strip():
             return {"error": "The 'name' (or 'operation_name') parameter is required."}
 
         clean_name = raw_name.strip()
+        op_id = _normalize_and_validate_resource_id(
+            clean_name,
+            collection="operations",
+            field_name="operation_name",
+        )
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
-        if hasattr(type(chronicle), "get_operation"):
-            return chronicle.get_operation(name=clean_name)
+        active_instance = getattr(chronicle, "instance_id", None)
+        if not isinstance(active_instance, str) or not active_instance:
+            c_proj = getattr(chronicle, "project_id", None)
+            c_reg = getattr(chronicle, "region", None)
+            c_cust = getattr(chronicle, "customer_id", None)
+            if (
+                isinstance(c_proj, str)
+                and c_proj
+                and isinstance(c_reg, str)
+                and c_reg
+                and isinstance(c_cust, str)
+                and c_cust
+            ):
+                active_instance = (
+                    f"projects/{c_proj}/locations/{c_reg}/instances/{c_cust}"
+                )
+            else:
+                active_instance = ""
 
-        if "/operations/" in clean_name:
-            op_path = "operations/" + clean_name.split("/operations/", 1)[1]
-        elif clean_name.startswith("operations/"):
-            op_path = clean_name
-        else:
-            op_path = f"operations/{clean_name.lstrip('/')}"
+        if clean_name.startswith("projects/") and active_instance:
+            op_instance = clean_name.rsplit("/operations/", 1)[0]
+            if op_instance != active_instance:
+                raise ValueError(
+                    "Operation name does not match the active Chronicle instance."
+                )
+
+        op_path = f"operations/{op_id}"
+        if hasattr(type(chronicle), "get_operation"):
+            resolved_name = (
+                f"{active_instance}/{op_path}" if active_instance else op_path
+            )
+            return chronicle.get_operation(name=resolved_name)
 
         return chronicle_request(
             chronicle,
