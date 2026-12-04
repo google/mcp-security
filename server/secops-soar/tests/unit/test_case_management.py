@@ -18,8 +18,10 @@ import re
 from collections.abc import Awaitable, Callable
 from types import TracebackType
 from typing import Any, Self
+from unittest.mock import AsyncMock, patch
 
 import pytest
+from mcp.server.fastmcp import FastMCP
 
 from secops_soar_mcp import bindings, case_management
 from secops_soar_mcp.case_management import _validate_soar_id, register_tools
@@ -500,3 +502,72 @@ async def test_http_client_validates_endpoint_before_request(
     with pytest.raises(ValueError):
         await getattr(client, method_name)(bad_endpoint)
     assert session.requests == []
+
+
+@pytest.fixture
+def mock_mcp() -> FastMCP:
+    mcp = FastMCP("test-soar")
+    register_tools(mcp)
+    return mcp
+
+
+@pytest.mark.asyncio
+async def test_list_case_close_root_causes_success(mock_mcp: FastMCP) -> None:
+    """Test list_case_close_root_causes correctly calls endpoint and formats results."""
+    tool = mock_mcp._tool_manager.get_tool("list_case_close_root_causes")
+    assert tool is not None, "list_case_close_root_causes tool should be registered"
+
+    mock_records = [
+        {"id": 1, "rootCause": "Phishing email", "forCloseReason": 0},
+        {"id": 2, "rootCause": "False Positive - Scanner", "forCloseReason": 1},
+        {"id": 3, "rootCause": "Scheduled Drill", "forCloseReason": 2},
+        {"id": 4, "rootCause": "Insufficient Logs", "forCloseReason": 3},
+    ]
+
+    mock_client = AsyncMock()
+    mock_client.get.return_value = mock_records
+    with patch.object(bindings, "http_client", mock_client):
+        result = await tool.fn()
+
+        mock_client.get.assert_awaited_once_with(
+            Endpoints.GET_ROOT_CAUSE_CLOSE_RECORDS
+        )
+        assert isinstance(result, dict)
+        assert "root_causes" in result
+        records = result["root_causes"]
+        assert len(records) == 4
+        assert records[0] == {
+            "id": 1,
+            "root_cause": "Phishing email",
+            "close_reason": "Malicious",
+        }
+        assert records[1] == {
+            "id": 2,
+            "root_cause": "False Positive - Scanner",
+            "close_reason": "NotMalicious",
+        }
+        assert records[2] == {
+            "id": 3,
+            "root_cause": "Scheduled Drill",
+            "close_reason": "Maintenance",
+        }
+        assert records[3] == {
+            "id": 4,
+            "root_cause": "Insufficient Logs",
+            "close_reason": "Inconclusive",
+        }
+
+
+@pytest.mark.asyncio
+async def test_list_case_close_root_causes_handles_none(mock_mcp: FastMCP) -> None:
+    """Test list_case_close_root_causes handles None/error from http_client."""
+    tool = mock_mcp._tool_manager.get_tool("list_case_close_root_causes")
+    assert tool is not None
+
+    mock_client = AsyncMock()
+    mock_client.get.return_value = None
+    with patch.object(bindings, "http_client", mock_client):
+        result = await tool.fn()
+
+        assert isinstance(result, dict)
+        assert "error" in result
