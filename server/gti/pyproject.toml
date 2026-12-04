@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gti-mcp"
-version = "0.1.2"
+version = "0.1.4"
 description = "Google Threat Intelligence MCP server"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -15,11 +15,14 @@ keywords = ["google", "security", "chronicle", "gti", "mcp"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Security",
 ]
 dependencies = [
-    "mcp",
-    "vt-py"
+    "mcp>=1.23.0,<2.0",
+    "vt-py",
 ]
 
 [project.urls]

@@ -19,11 +19,16 @@ setup = setuptools.setup
 
 setup(
     name="secops-soar-mcp",
-    version="0.1.0",
+    version="0.2.0",
     packages=setuptools.find_packages(),
+    python_requires=">=3.11",
+    install_requires=[
+        "aiohttp>=3.11.15",
+        "mcp[cli]>=1.4.1,<2.0",
+    ],
     entry_points={
         "console_scripts": [
-            "secops-soar-mcp=secops_soar_mcp.server:main",
+            "secops-soar-mcp=secops_soar_mcp.server:run_main",
         ],
     },
 )

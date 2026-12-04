@@ -26,9 +26,7 @@ class Endpoints:
     BASE_SPECIFIC_CASE_URL = BASE_CASE_URL + "/{CASE_ID}"
     BASE_CASE_COMMENTS_URL = BASE_SPECIFIC_CASE_URL + "/comments"
     BASE_ALERT_URL = "/api/1p/external/v1.0/cases/{CASE_ID}/caseAlerts"
-    LIST_ALERT_GROUP_IDENTIFIERS_BY_CASE = (
-        BASE_ALERT_URL + "?$select=alertGroupIdentifier"
-    )
+    LIST_ALERT_GROUP_IDENTIFIERS_BY_CASE = BASE_ALERT_URL
     BASE_SPECIFIC_ALERT_URL = BASE_ALERT_URL + "/{ALERT_ID}"
     FETCH_FULL_UNIQUE_ENTITY = "/api/external/v1/entities/GetEntityData"
     SEARCH_ENTITY = "/api/external/v1.0/entity-search/entities"
@@ -36,6 +34,13 @@ class Endpoints:
     GET_ALERT_GROUP_IDENTIFIERS_ENTITIES = (
         "/api/external/v1/case-overview/GetAlertsEntities"
     )
+    BASE_LEGACY_CASE_URL = "/api/external/v1/cases"
+    CHANGE_CASE_DESCRIPTION = BASE_LEGACY_CASE_URL + "/ChangeCaseDescription"
+    CLOSE_CASE = BASE_LEGACY_CASE_URL + "/CloseCase"
+    ASSIGN_USER_TO_CASE = BASE_LEGACY_CASE_URL + "/AssignUserToCase"
+    ADD_CASE_TAG = BASE_LEGACY_CASE_URL + "/AddCaseTag"
+    REMOVE_CASE_TAG = BASE_LEGACY_CASE_URL + "/RemoveCaseTag"
+    CHANGE_CASE_STAGE = BASE_LEGACY_CASE_URL + "/ChangeCaseStage"
     # the below endpoint uses 'alerts' instead of 'caseAlerts', because of a bug that was introduced to the SOAR server
     LIST_INVOLVED_EVENTS_BY_ALERT = (
         "/api/1p/external/v1.0/cases/{CASE_ID}/alerts/{ALERT_ID}/involvedEvents"
