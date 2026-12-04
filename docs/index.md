@@ -25,14 +25,12 @@ If you're new to this project, we recommend starting with the [Usage Guide](usag
 - **[Development Guide](development_guide.md)** - Learn how to contribute to or extend the project
 - **[GitHub Repository](https://github.com/google/mcp-security)** - Access the project's source code and contribute.
 
-## MCP Servers & Agents
+## MCP Servers
 
 Each component provides different capabilities:
 
 - [**Remote MCP Server**](remote_server.md) - Fully managed, enterprise-ready MCP server for Google SecOps (Recommended)
 - [**Remote MCP Server for Google Threat Intelligence**](gti_remote_server.md) - Managed Agentic MCP server for multi-turn threat intelligence investigations, plus OAuth 2.1 VirusTotal AI Hosted MCP setup
-- [**Autonomous SOC Agent (Google ADK v2)**](../run-with-google-adk/README.md) - Prebuilt autonomous security operations agent with CLI REPL, FastAPI server, and native MCP multi-transport
-
 - [Google Threat Intelligence (GTI) Server](servers/gti_mcp.md) - Access threat intelligence about IoCs, malware, and threat actors
 - [Security Command Center (SCC) Server](servers/scc_mcp.md) - Manage cloud security posture and vulnerabilities
 - [Chronicle Security Operations (SecOps) Server](servers/secops_mcp.md) - Search and analyze security events and alerts

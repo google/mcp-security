@@ -1,6 +1,6 @@
 [project]
 name = "secops-soar-mcp"
-version = "0.1.2"
+version = "0.2.0"
 description = "Google SecOps SOAR MCP server"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -30,6 +30,7 @@ Issues = "https://github.com/google/mcp-security/issues"
 
 [project.optional-dependencies]
 test = [
+    "jsonschema>=4.0.0",
     "pytest>=7.0.0",
     "pytest-asyncio>=0.21.0"
 ]

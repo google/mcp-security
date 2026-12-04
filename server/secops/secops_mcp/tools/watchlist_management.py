@@ -17,6 +17,7 @@ import logging
 from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_resource_id
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -100,6 +101,7 @@ async def create_watchlist(
         - Adjust risk multipliers based on threat intelligence updates.
     """
     try:
+        _validate_resource_id(name, "name")
         logger.info(
             f"Creating watchlist: {name} with multiplier "
             f"{multiplying_factor}"
@@ -202,6 +204,7 @@ async def update_watchlist(
         - Communicate significant changes to security team members.
     """
     try:
+        _validate_resource_id(watchlist_id, "watchlist_id")
         logger.info(f"Updating watchlist: {watchlist_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -294,6 +297,7 @@ async def delete_watchlist(
         - Review entity risk scores after watchlist removal.
     """
     try:
+        _validate_resource_id(watchlist_id, "watchlist_id")
         logger.info(f"Deleting watchlist: {watchlist_id} (force={force})")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -381,6 +385,7 @@ async def get_watchlist(
         - Export watchlist data for reporting or analysis.
     """
     try:
+        _validate_resource_id(watchlist_id, "watchlist_id")
         logger.info(f"Getting watchlist details: {watchlist_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)

@@ -150,7 +150,7 @@ curl --location 'https://chronicle.us.rep.googleapis.com/mcp' \
 
 ### Agent Development Kit (ADK)
 
-Example Python configuration using `google-adk`. Use the `cloud-platform` OAuth scope so user credentials created with `gcloud auth application-default login` refresh cleanly without `invalid_scope` errors, omit custom `Accept` header overrides so the MCP SDK sends `Accept: application/json, text/event-stream`, and inject credentials via an `httpx.Auth` client factory (`create_mcp_http_client`) so both `adk web` discovery (`readonly_context=None`) and long-running tool calls refresh expired tokens off the event loop over a single pooled MCP session (or set `SECOPS_MCP_URL` in `run-with-google-adk/.env`):
+Example Python configuration using `google-adk`. Use the `cloud-platform` OAuth scope so user credentials created with `gcloud auth application-default login` refresh cleanly without `invalid_scope` errors, omit custom `Accept` header overrides so the MCP SDK sends `Accept: application/json, text/event-stream`, and inject credentials via an `httpx.Auth` client factory (`create_mcp_http_client`) so both `adk web` discovery (`readonly_context=None`) and long-running tool calls refresh expired tokens off the event loop over a single pooled MCP session:
 
 ```python
 import asyncio

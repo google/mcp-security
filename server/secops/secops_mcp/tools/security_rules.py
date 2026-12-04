@@ -19,6 +19,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import (
+    _normalize_and_validate_rule_id,
+    _validate_resource_id,
+    _validate_rule_id,
+)
 
 # Configure logging
 logger = logging.getLogger("secops-mcp")
@@ -204,6 +209,7 @@ async def get_detection_rule(
         - Document rule purpose and logic for operational teams and compliance audits.
     """
     try:
+        _validate_rule_id(rule_id, allow_wildcard_revision=False)
         logger.info(f"Retrieving detection rule: {rule_id}")
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -293,6 +299,7 @@ async def get_rule_detections(
     try:
         from datetime import datetime
 
+        _validate_rule_id(rule_id, allow_wildcard_revision=True)
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
         if (
@@ -400,6 +407,7 @@ async def list_rule_errors(
         - **Re-check Detections:** After fixing errors, use `get_rule_detections` to see if the rule now produces detections.
     """
     try:
+        _validate_rule_id(rule_id, allow_wildcard_revision=True)
         chronicle = get_chronicle_client(project_id, customer_id, region)
 
         if (
@@ -622,8 +630,9 @@ async def update_rule(
         - Run `test_rule` with the same rule text to validate detection behavior post-update.
         - Monitor alerts with `get_security_alerts` to confirm the rule is performing as expected.
     """
-    clean_rule_id = rule_id.split("/")[-1].split("@")[0] if rule_id else rule_id
+    clean_rule_id = rule_id
     try:
+        clean_rule_id = _normalize_and_validate_rule_id(rule_id)
         logger.info("Updating detection rule %s", clean_rule_id)
 
         chronicle = get_chronicle_client(project_id, customer_id, region)
@@ -1084,6 +1093,7 @@ async def create_retrohunt(
     try:
         from datetime import datetime, timezone
 
+        _validate_rule_id(rule_id, allow_wildcard_revision=False)
         logger.info(
             f"Creating retrohunt for rule {rule_id} "
             f"from {start_time} to {end_time}"
@@ -1205,7 +1215,7 @@ async def get_retrohunt(
         rule_id (str): Rule ID used to create the retrohunt.
                       Example: "ru_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
         operation_id (str): Operation ID from create_retrohunt.
-                           Example: "operations/xxxxxxxx-xxxx-xxxx"
+                           Example: "oh_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
         project_id (Optional[str]): Google Cloud project ID.
         customer_id (Optional[str]): Chronicle customer ID.
         region (Optional[str]): Chronicle region (e.g., "us", "europe").
@@ -1222,7 +1232,7 @@ async def get_retrohunt(
     Example Usage:
         status = get_retrohunt(
             rule_id="ru_661a3961-7370-4be7-abda-f233f7ff29ac",
-            operation_id="operations/12345",
+            operation_id="oh_077d5ac9-05f1-4331-b33b-d2ff4b09ee50",
             project_id="my-project",
             customer_id="my-customer",
             region="us"
@@ -1236,6 +1246,8 @@ async def get_retrohunt(
         - Document findings in investigation or case management.
     """
     try:
+        _validate_rule_id(rule_id, allow_wildcard_revision=False)
+        _validate_resource_id(operation_id, "operation_id")
         logger.info(
             f"Getting retrohunt status for rule {rule_id}, "
             f"operation {operation_id}"

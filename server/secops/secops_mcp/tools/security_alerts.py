@@ -18,6 +18,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_resource_id
 
 
 # Configure logging
@@ -200,6 +201,7 @@ async def get_security_alert_by_id(
     """
 
     try:
+        _validate_resource_id(alert_id, 'alert_id')
         chronicle = get_chronicle_client(project_id, customer_id, region)
         response = chronicle.get_alert(alert_id, include_detections)
     except Exception as e:
@@ -284,6 +286,7 @@ Next Steps (using MCP-enabled tools):
     - Communicate significant updates (e.g., confirmed breach, critical false positive) to relevant teams or stakeholders as per incident response procedures.
     """
     try:
+        _validate_resource_id(alert_id, 'alert_id')
         chronicle = get_chronicle_client(project_id, customer_id, region)
         response = chronicle.update_alert(alert_id, reason=reason, status=status, verdict=verdict, comment=comment, root_cause=root_cause, priority=priority, severity=severity)
     except Exception as e:

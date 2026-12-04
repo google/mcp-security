@@ -17,6 +17,7 @@ import logging
 
 from secops.chronicle import ReferenceListView
 from secops_mcp.server import get_chronicle_client, server
+from secops_mcp.utils import _validate_resource_id
 
 # Configure logging
 logger = logging.getLogger('secops-mcp')
@@ -110,6 +111,7 @@ async def create_reference_list(
         - Set up automated processes to maintain the list with current threat intelligence.
     """
     try:
+        _validate_resource_id(name, 'name')
         logger.info(f'Creating reference list: {name} with {len(entries)} entries')
 
         
@@ -220,6 +222,7 @@ async def get_reference_list(
         - Set up regular reviews to maintain data quality and relevance.
     """
     try:
+        _validate_resource_id(name, 'name')
         logger.info(f'Getting reference list: {name}')
 
         
@@ -377,6 +380,7 @@ async def update_reference_list(
         if entries is None and description is None:
             return "Error: Either entries or description must be provided for update."
 
+        _validate_resource_id(name, 'name')
         logger.info(f'Updating reference list: {name}')
 
         
