@@ -1152,7 +1152,7 @@ dict: A dictionary containing the result of the action execution.
         """
 Extract data from email's EML attachments.
 
-Action Parameters: Folder Name: Optional Folder to fetch an email from.Default value is Inbox. The Exchange integration uses backslashes as separators to specify subfolders, such as folder/subfolder1/subfolder2. To avoid the timeout error or action failure, replace backslashes in folder or subfolder names with other characters like underscore., Message ID: Required Message ID, such as 1701cf01ba314032b2f1df43262a7723@example.com., Regex Map JSON: Optional Regular expression to select emails based on matching the email body part, for example, {ips: \b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\b}.
+Action Parameters: Folder Name: Optional Folder to fetch an email from.Default value is Inbox. The Exchange integration uses backslashes as separators to specify subfolders, such as folder/subfolder1/subfolder2. To avoid the timeout error or action failure, replace backslashes in folder or subfolder names with other characters like underscore., Message ID: Required Message ID, such as 1701cf01ba314032b2f1df43262a7723@example.com., Regex Map JSON: Optional Regular expression to select emails based on matching the email body part, for example, {ips: \\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b}.
 
 Returns:
 dict: A dictionary containing the result of the action execution.
@@ -1580,7 +1580,7 @@ dict: A dictionary containing the result of the action execution.
         """
 Send an email with HTML template content, Send to field is comma separated. Note: Sender's display name can be configured in the client under the account settings
 
-Action Parameters: Subject: Required The email subject., Send to: Required A comma-separated list of email addresses for the email recipients., CC: Optional A comma-separated list of email addresses for the email CC field., BCC: Optional A comma-separated list of email addresses for the email BCC field., Attachments Paths: Optional A comma-separated list of paths for file attachments stored on the server, for example, C:\FILE_DIRECTORY\file.pdf, C:\FILE_DIRECTORY\image.jpg., Mail content: Required The email body.
+Action Parameters: Subject: Required The email subject., Send to: Required A comma-separated list of email addresses for the email recipients., CC: Optional A comma-separated list of email addresses for the email CC field., BCC: Optional A comma-separated list of email addresses for the email BCC field., Attachments Paths: Optional A comma-separated list of paths for file attachments stored on the server, for example, C:\\FILE_DIRECTORY\\file.pdf, C:\\FILE_DIRECTORY\\image.jpg., Mail content: Required The email body.
 
 Returns:
 dict: A dictionary containing the result of the action execution.

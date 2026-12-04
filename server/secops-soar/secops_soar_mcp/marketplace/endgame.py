@@ -1875,7 +1875,7 @@ dict: A dictionary containing the result of the action execution.
         """
 Searches for running files.
 
-Action Parameters: Endpoints Core OS: Select an operating system (for example, Windows, Linux, or Mac) to filter the Endpoints list. Note: You can only create a single investigation for endpoints that run on the same operating system., MD5 Hashes: ADVANCED CONFIGURATION for this hunt. Enter MD5 Hashes, separated by comma., SHA1 Hashes: ADVANCED CONFIGURATION for this hunt. Enter SHA-1 Hashes, separated by comma., SHA256 Hashes: ADVANCED CONFIGURATION for this hunt. Enter SHA256 Hashes, separated by comma., Directory: The starting directory path Example C:\windows\system32, Find File: Enter the filename(s) to search. Enter a regular expression to narrow search results.
+Action Parameters: Endpoints Core OS: Select an operating system (for example, Windows, Linux, or Mac) to filter the Endpoints list. Note: You can only create a single investigation for endpoints that run on the same operating system., MD5 Hashes: ADVANCED CONFIGURATION for this hunt. Enter MD5 Hashes, separated by comma., SHA1 Hashes: ADVANCED CONFIGURATION for this hunt. Enter SHA-1 Hashes, separated by comma., SHA256 Hashes: ADVANCED CONFIGURATION for this hunt. Enter SHA256 Hashes, separated by comma., Directory: The starting directory path Example C:\\windows\\system32, Find File: Enter the filename(s) to search. Enter a regular expression to narrow search results.
 
 Returns:
 dict: A dictionary containing the result of the action execution.
