@@ -22,7 +22,7 @@ Before you begin, make sure you have:
 3. **An MCP client** such as:
    - [Claude Desktop](https://claude.ai/download)
    - [cline.bot](https://cline.bot/) [VS Code extension](https://marketplace.visualstudio.com/items?itemName=saoudrizwan.claude-dev)
-   - [Google ADK(Agent Development Kit)](https://google.github.io/adk-docs/) based agent (a prebuilt one is provided)
+   - [Google ADK (Agent Development Kit)](https://google.github.io/adk-docs/) agent (using `McpToolset`; see [Remote MCP Server](remote_server.md))
 
 4. **Python environment tools**:
    - `uv` - [The Python package installer](https://docs.astral.sh/uv/) used to run the MCP servers with isolated environments
@@ -42,25 +42,6 @@ cd mcp-security
 No additional installation is needed as `uv` will handle dependencies when running the servers.
 
 ### Step 2: Configure Your MCP Client
-
-
-#### For Prebuilt Google ADK Agent as a Client:
-
-The repository provides a prebuilt Autonomous Security Operations Center (SOC) Agent powered by Google ADK v2.x and MCP in [`run-with-google-adk/`](../run-with-google-adk/README.md).
-
-```bash
-cd run-with-google-adk
-cp sample.env .env
-
-# Interactive terminal investigation REPL
-uv run mcp-security-agent chat
-
-# Web UI and Cloud Run API server
-uv run mcp-security-agent serve --port 8080
-```
-
-For complete configuration and deployment details, see the [ADK Agent Guide](../run-with-google-adk/README.md).
-
 
 #### For Claude Desktop:
 
@@ -275,3 +256,40 @@ If you are not sure which URL to use, try one of these options:
 2. Open your browser developer tools, go to the **Network** tab, and navigate to **Cases** in the SOAR UI. Look for a request such as `GetCaseCardsByRequest`, open the **Headers** tab, and copy the base URL from that request. For example: `https://s4i0z.siemplify-soar.com`.
 
 After updating `SOAR_URL`, restart your MCP client so it picks up the new environment variable.
+
+### Corporate Proxy Configuration
+
+If you are running MCP servers behind an HTTP/HTTPS corporate proxy:
+
+1. **Configure standard proxy variables**: Set `HTTP_PROXY`, `HTTPS_PROXY`, and optionally `NO_PROXY` in your environment.
+2. **Pass proxy variables in MCP client settings**: Ensure your MCP client configuration passes these variables to each server's `env` section:
+
+```json
+{
+  "mcpServers": {
+    "gti": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/server/gti/gti_mcp", "run", "server.py"],
+      "env": {
+        "VT_APIKEY": "${VT_APIKEY}",
+        "HTTP_PROXY": "${HTTP_PROXY}",
+        "HTTPS_PROXY": "${HTTPS_PROXY}"
+      }
+    },
+    "secops-soar": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/server/secops-soar/secops_soar_mcp", "run", "server.py"],
+      "env": {
+        "SOAR_URL": "${SOAR_URL}",
+        "SOAR_APP_KEY": "${SOAR_APP_KEY}",
+        "HTTP_PROXY": "${HTTP_PROXY}",
+        "HTTPS_PROXY": "${HTTPS_PROXY}"
+      }
+    }
+  }
+}
+```
+
+3. **Custom SSL/CA Certificates (SSL Decryption/Inspection)**: If your corporate proxy intercepts SSL traffic, point `SSL_CERT_FILE` to your corporate CA certificate bundle.
+
+
