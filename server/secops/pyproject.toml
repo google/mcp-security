@@ -1,6 +1,6 @@
 [project]
 name = "google-secops-mcp"
-version = "0.7.1"
+version = "0.7.2"
 description = "Google SecOps MCP server"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -11,15 +11,20 @@ keywords = ["google", "security", "chronicle", "secops", "mcp"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Security",
 ]
 dependencies = [
     "httpx>=0.28.1",
     "mcp[cli]>=1.26.0,<2.0",
     "secops>=0.35.1",
+    "google-api-core>=2.0.0",
     "google-auth>=2.48.0",
     "google-auth-httplib2>=0.3.0",
-    "google-api-python-client>=2.190.0"
+    "google-api-python-client>=2.190.0",
+    "requests>=2.25.1",
 ]
 
 [project.urls]
