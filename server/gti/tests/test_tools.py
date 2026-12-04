@@ -15,6 +15,7 @@ import json
 import mcp
 import pytest
 import asyncio
+import vt
 from unittest.mock import patch, MagicMock, AsyncMock
 
 from gti_mcp.server import server
@@ -24,6 +25,22 @@ from gti_mcp.tools import collections
 from mcp.shared.memory import (
     create_connected_server_and_client_session as client_session,
 )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://theevil.com/",
+        "https://example.com/?a=1>",
+        "https://bit.ly/3x~?",
+        "https://example.com/path?q=\u00fc\u00f1\u00ee",
+    ],
+)
+def test_url_to_base64_matches_vt_url_id(url):
+    """URL ids must use the URL-safe alphabet that vt-py's `url_id` uses."""
+    url_id = tools.url_to_base64(url)
+    assert url_id == vt.url_id(url)
+    assert "/" not in url_id and "+" not in url_id and "=" not in url_id
 
 
 @pytest.mark.asyncio(loop_scope="session")
@@ -186,6 +203,24 @@ async def test_server_connection():
             },
         ),
         (
+            "get_url_report",
+            {"url": "https://example.com/?a=1>"},
+            # URL-safe id: standard base64 would put a "/" in the path.
+            "/api/v3/urls/aHR0cHM6Ly9leGFtcGxlLmNvbS8_YT0xPg",
+            {
+                "data": {
+                    "id": "url-id",
+                    "type": "url",
+                    "attributes": {"foo": "foo", "bar": "bar"},
+                }
+            },
+            {
+                "id": "url-id",
+                "type": "url",
+                "attributes": {"foo": "foo", "bar": "bar"},
+            },
+        ),
+        (
             "get_collection_report",
             {"id": "collection_id"},
             "/api/v3/collections/collection_id",
@@ -303,6 +338,16 @@ async def test_get_reports(
             "get_entities_related_to_an_url",
             {"url": "http://theevil.com/", "relationship_name": "associations", "descriptors_only": "True"},
             "/api/v3/urls/aHR0cDovL3RoZWV2aWwuY29tLw/relationship/associations",
+            {
+                "data": [{"type": "object", "id": "obj-id", "attributes": {"foo": "foo", "bar": ""}}],
+            },
+            {"type": "object", "id": "obj-id", "attributes": {"foo": "foo"}},
+        ),
+        (
+            "get_entities_related_to_an_url",
+            {"url": "https://bit.ly/3x~?", "relationship_name": "associations", "descriptors_only": "True"},
+            # URL-safe id: standard base64 would encode this URL with a "+".
+            "/api/v3/urls/aHR0cHM6Ly9iaXQubHkvM3h-Pw/relationship/associations",
             {
                 "data": [{"type": "object", "id": "obj-id", "attributes": {"foo": "foo", "bar": ""}}],
             },
@@ -1317,6 +1362,13 @@ async def test_get_collection_rules_all_types():
 
 @pytest.mark.asyncio
 async def test_get_collection_rules_filter_types():
+    """Unrequested rule types with non-empty aggregations must be skipped.
+
+    Regression for the `rule_type not in rule_type and not rules` bug: the
+    self-compare is always False, and `and not rules` still lets non-empty
+    unrequested types through. Sigma is mocked to succeed so a leak would
+    show up in the result (not be masked by a detail-lookup failure).
+    """
     mock_ctx = AsyncMock()
     mock_client_instance = AsyncMock()
 
@@ -1331,16 +1383,52 @@ async def test_get_collection_rules_filter_types():
                         "crowdsourced_sigma_results": [
                             {"id": "sigma1", "count": 8, "value": {"id": "sigma1", "title": "Sigma Rule 1"}},
                         ],
+                        "crowdsourced_yara_results": [
+                            {"id": "yara1", "count": 12, "value": {"ruleset_id": "yara1"}},
+                        ],
                     }
                 }
             }
         }
     }
 
+    sigma_lookups = []
+    yara_lookups = []
+
     async def mock_get_async(url, **kwargs):
         mock_resp = MagicMock()
         if url.startswith("/collections/test_id?attributes=aggregations"):
             async def json_async(): return mock_aggregations_data
+            mock_resp.json_async = json_async
+        elif url.startswith("/sigma_rules/"):
+            sigma_lookups.append(url)
+            async def json_async():
+                return {
+                    "data": {
+                        "id": "sigma1",
+                        "attributes": {
+                            "source_url": "http://sigma1.com",
+                            "rule": "sigma rule content 1",
+                        },
+                    }
+                }
+            mock_resp.json_async = json_async
+        elif url.startswith("/yara_rulesets/"):
+            yara_lookups.append(url)
+            async def json_async():
+                return {
+                    "data": {
+                        "id": "yara1",
+                        "attributes": {
+                            "name": "Yara Rule 1",
+                            "source": "source1",
+                            "rules": "yara rule content 1",
+                        },
+                    }
+                }
+            mock_resp.json_async = json_async
+        else:
+            async def json_async(): return {"data": []}
             mock_resp.json_async = json_async
         return mock_resp
 
@@ -1350,12 +1438,19 @@ async def test_get_collection_rules_filter_types():
     mock_vt_client.__aenter__.return_value = mock_client_instance
     
     with patch("gti_mcp.tools.collections.vt_client", return_value=mock_vt_client):
-        result = await collections.get_collection_rules(collection_id="test_id", ctx=mock_ctx, rule_types=["crowdsourced_ids"])
+        result = await collections.get_collection_rules(
+            collection_id="test_id",
+            ctx=mock_ctx,
+            rule_types=["crowdsourced_ids"],
+        )
 
     expected_result = [
         {"rule_id": "ids1", "rule_name": "IDS Rule 1", "rule_source": "http://ids1.com", "rule_content": "ids rule content 1", "count": 10, "rule_type": "crowdsourced_ids"},
     ]
     assert result == expected_result
+    assert sigma_lookups == [], "unrequested sigma rules must not be fetched"
+    assert yara_lookups == [], "unrequested yara rules must not be fetched"
+    assert all(r.get("rule_type") == "crowdsourced_ids" for r in result)
 
 @pytest.mark.asyncio
 async def test_get_collection_rules_empty():
@@ -1454,6 +1549,42 @@ async def test_none_default_params_accept_null():
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_dict_returning_tools_keep_wrapped_output_schema():
+    """Tools returning `typing.Dict` keep the {"result": ...} outputSchema.
+
+    FastMCP builds an unwrapped schema only for built-in `dict[...]` (and
+    none at all for bare `dict`), so these return annotations stay
+    `typing.Dict` with `# noqa: UP006`. Rewriting them would change
+    outputSchema and structuredContent for clients.
+    """
+    expected = {
+        "create_collection",
+        "get_collection_mitre_tree",
+        "get_collection_report",
+        "get_domain_report",
+        "get_file_behavior_report",
+        "get_file_behavior_summary",
+        "get_file_report",
+        "get_hunting_ruleset",
+        "get_ip_address_report",
+        "get_threat_profile",
+        "get_url_report",
+        "update_collection_attributes",
+    }
+
+    async with client_session(server._mcp_server) as client:
+        tools_result = await client.list_tools()
+
+    schemas = {tool.name: tool.outputSchema for tool in tools_result.tools}
+    assert expected <= schemas.keys()
+    for name in sorted(expected):
+        schema = schemas[name]
+        assert schema is not None, name
+        assert schema["required"] == ["result"], name
+        assert schema["properties"]["result"]["type"] == "object", name
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_search_threats_accepts_null_collection_type():
     """An explicit null `collection_type` behaves like omitting it."""
 
@@ -1467,6 +1598,185 @@ async def test_search_threats_accepts_null_collection_type():
 
     assert not result.isError, result.content[0].text
     mock_iterator.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tool_name, arguments",
+    [
+        (
+            "get_entities_related_to_a_domain",
+            {"domain": "theevil.com", "descriptors_only": True},
+        ),
+        (
+            "get_entities_related_to_an_ip_address",
+            {"ip_address": "8.8.8.8", "descriptors_only": True},
+        ),
+        (
+            "get_entities_related_to_an_url",
+            {"url": "http://theevil.com/", "descriptors_only": True},
+        ),
+        ("get_entities_related_to_a_collection", {"id": "collection_1"}),
+        ("get_entities_related_to_a_hunting_ruleset", {"ruleset_id": "1234"}),
+    ],
+)
+async def test_get_entities_related_invalid_relationship_returns_error(
+    tool_name, arguments
+):
+    """An unknown relationship_name comes back as an error dict, not a ToolError.
+
+    The tools return the error dict before any API call. With a list-only
+    return annotation, FastMCP's output validation rejects that dict.
+    """
+    async with client_session(server._mcp_server) as client:
+        result = await client.call_tool(
+            tool_name,
+            arguments={**arguments, "relationship_name": "not_a_relationship"},
+        )
+        assert not result.isError
+        assert result.structuredContent is not None
+        payload = result.structuredContent["result"]
+        assert isinstance(payload, dict)
+        assert "Relationship not_a_relationship does not exist" in payload["error"]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+@pytest.mark.parametrize(
+    "status, api_response, expected_error",
+    [
+        (
+            403,
+            {"error": {"code": "ForbiddenError", "message": "Not allowed"}},
+            "API Error: Not allowed",
+        ),
+        (400, {"error": "not a dict"}, "API Error: Unknown error"),
+        (200, {"data": None}, "API Error: Unknown error"),
+    ],
+)
+async def test_create_collection_api_error_returns_error(
+    make_httpserver_ipv4, status, api_response, expected_error
+):
+    """A GTI error response comes back as an error dict, not KeyError: 'data'."""
+    name = f"error collection {status} {expected_error}"
+    make_httpserver_ipv4.expect_oneshot_request(
+        "/api/v3/collections",
+        method="POST",
+        json={
+            "data": {
+                "attributes": {"name": name, "description": "d", "private": True},
+                "type": "collection",
+                "raw_items": "evil-domain.com",
+            }
+        },
+    ).respond_with_json(api_response, status=status)
+
+    async with client_session(server._mcp_server) as client:
+        result = await client.call_tool(
+            "create_collection",
+            arguments={"name": name, "description": "d", "iocs": ["evil-domain.com"]},
+        )
+        assert not result.isError, result.content[0].text
+        assert result.structuredContent["result"] == {"error": expected_error}
+
+
+@pytest.mark.asyncio(loop_scope="session")
+@pytest.mark.parametrize(
+    "status, api_response, expected_error",
+    [
+        (
+            404,
+            {"error": {"code": "NotFoundError", "message": "Collection not found"}},
+            "API Error: Collection not found",
+        ),
+        (
+            404,
+            {"error": {"code": "NotFoundError"}},
+            "API Error: NotFoundError",
+        ),
+        (200, {"data": None}, "API Error: Unknown error"),
+    ],
+)
+async def test_update_collection_attributes_api_error_returns_error(
+    make_httpserver_ipv4, status, api_response, expected_error
+):
+    """A GTI error response comes back as an error dict, not KeyError: 'data'."""
+    collection_id = f"missing_collection_{status}"
+    make_httpserver_ipv4.expect_oneshot_request(
+        f"/api/v3/collections/{collection_id}", method="PATCH"
+    ).respond_with_json(api_response, status=status)
+
+    async with client_session(server._mcp_server) as client:
+        result = await client.call_tool(
+            "update_collection_attributes",
+            arguments={"id": collection_id, "attributes": {"name": "new"}},
+        )
+        assert not result.isError, result.content[0].text
+        assert result.structuredContent["result"] == {"error": expected_error}
+
+
+@pytest.mark.asyncio(loop_scope="session")
+@pytest.mark.parametrize(
+    "operation, method, status, api_response, expected",
+    [
+        (
+            "add",
+            "POST",
+            404,
+            {"error": {"code": "NotFoundError", "message": "Collection not found"}},
+            "Error updating collection: API Error: Collection not found",
+        ),
+        (
+            "remove",
+            "DELETE",
+            403,
+            {"error": {"code": "ForbiddenError"}},
+            "Error updating collection: API Error: ForbiddenError",
+        ),
+    ],
+)
+async def test_update_iocs_in_collection_api_error_keeps_message(
+    make_httpserver_ipv4, operation, method, status, api_response, expected
+):
+    """A GTI error response on add/remove keeps the API's reason in the result."""
+    collection_id = f"iocs_error_{operation}_{status}"
+    make_httpserver_ipv4.expect_oneshot_request(
+        f"/api/v3/collections/{collection_id}/domains", method=method
+    ).respond_with_json(api_response, status=status)
+
+    async with client_session(server._mcp_server) as client:
+        result = await client.call_tool(
+            "update_iocs_in_collection",
+            arguments={
+                "id": collection_id,
+                "relationship": "domains",
+                "iocs": ["evil.com"],
+                "operation": operation,
+            },
+        )
+        assert not result.isError, result.content[0].text
+        assert result.content[0].text == expected
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_update_iocs_in_collection_non_json_error(make_httpserver_ipv4):
+    """A non-JSON error body (e.g. a proxy page) still returns an error string."""
+    collection_id = "iocs_error_html"
+    make_httpserver_ipv4.expect_oneshot_request(
+        f"/api/v3/collections/{collection_id}/domains", method="POST"
+    ).respond_with_data("<html>Bad gateway</html>", status=502, content_type="text/html")
+
+    async with client_session(server._mcp_server) as client:
+        result = await client.call_tool(
+            "update_iocs_in_collection",
+            arguments={
+                "id": collection_id,
+                "relationship": "domains",
+                "iocs": ["evil.com"],
+                "operation": "add",
+            },
+        )
+        assert not result.isError, result.content[0].text
+        assert result.content[0].text == "Error updating collection: API Error: Unknown error"
 
 
 def _is_gti_server_tool_decorator(decorator) -> bool:
@@ -1604,8 +1914,18 @@ def test_gti_tools_explicit_exports_without_splat_imports():
     assert set(tools.__all__) == expected_exports
     for name in expected_exports:
         assert hasattr(tools, name)
-    assert set(server._tool_manager._tools.keys()) == decorated_tools
-    for leaked_symbol in ("typing", "logging", "Context", "server", "vt_client"):
+    expected_registered = set(decorated_tools)
+    if os.environ.get("GTI_ALLOWED_UPLOAD_DIR", "").strip():
+        expected_registered.add("analyse_file")
+    assert set(server._tool_manager._tools.keys()) == expected_registered
+    for leaked_symbol in (
+        "typing",
+        "logging",
+        "Context",
+        "server",
+        "vt_client",
+        "_register_upload_tools",
+    ):
         assert not hasattr(tools, leaked_symbol)
 
 
@@ -1644,12 +1964,11 @@ def test_gti_tools_init_flags_unimported_new_function(tmp_path):
     ), f"Expected missing __all__ error, got: {errors}"
 
 
-def test_gti_server_main_script_execution_registers_all_tools():
+def test_gti_server_main_script_execution_registers_all_tools(tmp_path, monkeypatch):
     """Verify running gti_mcp/server.py as __main__ registers all tools on the started server."""
     import os
     import runpy
     import sys
-    import gti_mcp
     import gti_mcp.server as server_mod
 
     init_path = os.path.abspath(tools.__file__)
@@ -1664,22 +1983,31 @@ def test_gti_server_main_script_execution_registers_all_tools():
         for name, mod in list(sys.modules.items())
         if name == "gti_mcp" or name.startswith("gti_mcp.")
     }
-    started_servers = []
 
-    def fake_run(self, *args, **kwargs):
-        started_servers.append(self)
+    def _run_main_server():
+        started_servers = []
 
-    try:
-        for name in saved_modules:
-            sys.modules.pop(name, None)
-        with patch("mcp.server.fastmcp.FastMCP.run", new=fake_run):
-            ns = runpy.run_path(server_path, run_name="__main__")
-    finally:
-        for name in list(sys.modules):
-            if name == "gti_mcp" or name.startswith("gti_mcp."):
-                sys.modules.pop(name, None)
-        sys.modules.update(saved_modules)
+        def fake_run(self, *args, **kwargs):
+            started_servers.append(self)
 
-    assert len(started_servers) == 1
-    assert started_servers[0] is ns["server"]
-    assert set(ns["server"]._tool_manager._tools.keys()) == expected_tools
+        try:
+            for name in list(sys.modules):
+                if name == "gti_mcp" or name.startswith("gti_mcp."):
+                    sys.modules.pop(name, None)
+            with patch("mcp.server.fastmcp.FastMCP.run", new=fake_run):
+                ns = runpy.run_path(server_path, run_name="__main__")
+        finally:
+            for name in list(sys.modules):
+                if name == "gti_mcp" or name.startswith("gti_mcp."):
+                    sys.modules.pop(name, None)
+            sys.modules.update(saved_modules)
+
+        assert len(started_servers) == 1
+        assert started_servers[0] is ns["server"]
+        return set(ns["server"]._tool_manager._tools.keys())
+
+    monkeypatch.delenv("GTI_ALLOWED_UPLOAD_DIR", raising=False)
+    assert _run_main_server() == expected_tools
+
+    monkeypatch.setenv("GTI_ALLOWED_UPLOAD_DIR", str(tmp_path))
+    assert _run_main_server() == expected_tools | {"analyse_file"}

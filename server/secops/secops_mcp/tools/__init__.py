@@ -94,6 +94,7 @@ from .security_rules import (
     update_rule,
     validate_rule,
 )
+from .stats import get_stats
 from .threat_intel import get_threat_intel
 from .udm_search import (
     export_udm_search_csv,
@@ -145,6 +146,7 @@ __all__ = [
     "get_rule_exclusion",
     "get_security_alert_by_id",
     "get_security_alerts",
+    "get_stats",
     "get_threat_intel",
     "get_watchlist",
     "ingest_raw_log",
