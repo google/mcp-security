@@ -25,6 +25,7 @@ from secops_soar_mcp.case_management import (
 )
 from secops_soar_mcp.utils.utils import normalize_integration_name
 import argparse
+import difflib
 
 logger = get_logger(__name__)
 mcp = FastMCP("SecOps SOAR")
@@ -41,6 +42,36 @@ parser.add_argument(
 )
 
 
+MARKETPLACE_DIR = Path(__file__).parent.resolve() / "marketplace"
+
+
+def warn_unknown_integrations(enabled_integrations: set) -> None:
+    """Log a warning for each requested integration that matches no module."""
+    if not MARKETPLACE_DIR.is_dir():
+        # register_tools reports the missing directory itself.
+        return
+    available = {
+        path.stem
+        for path in MARKETPLACE_DIR.glob("*.py")
+        if path.name != "__init__.py" and path.is_file()
+    }
+    for name in sorted(enabled_integrations - available):
+        suggestions = difflib.get_close_matches(name, available, n=3)
+        if suggestions:
+            logger.warning(
+                "Integration %r matches no module in %s and was not loaded. Did you mean: %s?",
+                name,
+                MARKETPLACE_DIR,
+                ", ".join(suggestions),
+            )
+        else:
+            logger.warning(
+                "Integration %r matches no module in %s and was not loaded.",
+                name,
+                MARKETPLACE_DIR,
+            )
+
+
 def get_enabled_integrations_set(integrations_arg: str) -> set:
     """Get the set of enabled integrations from the command line arguments.
 
@@ -49,15 +80,16 @@ def get_enabled_integrations_set(integrations_arg: str) -> set:
     enabled_integrations_set = set()
     if integrations_arg:
         integration_list = [
-            normalize_integration_name(name)
+            normalized
             for name in integrations_arg.split(",")
-            if name.strip()
+            if (normalized := normalize_integration_name(name.strip()))
         ]
         if integration_list:
             enabled_integrations_set = set(integration_list)
             logger.info(
                 "Found --integrations flag. Enabling only: %s", enabled_integrations_set
             )
+            warn_unknown_integrations(enabled_integrations_set)
             return enabled_integrations_set
         else:
             logger.warning(
@@ -101,14 +133,10 @@ def register_tools(integrations_arg: str):
 
     logger.info("Starting dynamic tool registration...")
     try:
-        script_dir = Path(__file__).parent.resolve()
+        if MARKETPLACE_DIR.is_dir():
+            logger.debug("Scanning for tools in: %s", MARKETPLACE_DIR)
 
-        marketplace_dir = script_dir / "marketplace"
-
-        if marketplace_dir.is_dir():
-            logger.debug("Scanning for tools in: %s", marketplace_dir)
-
-            for py_file in marketplace_dir.glob("*.py"):
+            for py_file in MARKETPLACE_DIR.glob("*.py"):
                 if py_file.name == "__init__.py" or not py_file.is_file():
                     continue
 
@@ -167,7 +195,7 @@ def register_tools(integrations_arg: str):
         else:
             logger.warning(
                 "Marketplace directory not found at %s. No tools dynamically registered.",
-                marketplace_dir,
+                MARKETPLACE_DIR,
             )
 
     except Exception as e:
