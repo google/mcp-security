@@ -129,9 +129,9 @@ These 17 tools are always registered regardless of `--integrations`.
 
 ## Dynamic marketplace integration tools
 
-Passing `--integrations <Name1>,<Name2>` loads the corresponding Python modules from `server/secops-soar/secops_soar_mcp/marketplace/` (integration names are matched case-insensitively with underscores ignored, so `--integrations ServiceNow,EmailV2,CSV,Okta` loads `servicenow.py`, `emailv2.py`, `csv.py`, and `okta.py`).
+Passing `--integrations <Name1>,<Name2>` loads the corresponding Python modules from `server/secops-soar/secops_soar_mcp/marketplace/`. Each `--integrations` value is matched against a module file name after spaces and `/` are removed and letters are lowercased, so `Email V2` and `emailv2` both enable `emailv2.py` (and `ServiceNow,CSV,Okta` loads `servicenow.py`, `csv.py`, and `okta.py`). Names that match no module are reported as a warning in the server log with close-match suggestions.
 
-Browse the full catalog of over 290 integration references in [SOAR integrations](../soar_integrations/index.md). Every marketplace action executes within the context of a SOAR case and accepts `case_id`, `alert_group_identifiers` (obtainable via `list_alert_group_identifiers_by_case`), optional `target_entities`, and optional `scope`.
+Browse the full catalog of 310 integration reference pages in [SOAR integrations](../soar_integrations/index.md). Every marketplace action executes within the context of a SOAR case and accepts `case_id`, `alert_group_identifiers` (obtainable via `list_alert_group_identifiers_by_case`), optional `target_entities`, and optional `scope`.
 
 Representative marketplace modules and verified tool names:
 

@@ -1,6 +1,6 @@
 # SOAR integrations
 
-This section documents the marketplace integrations bundled with the Google SecOps SOAR MCP server (`secops-soar-mcp`). The repository includes 294 Python integration modules in `server/secops-soar/secops_soar_mcp/marketplace/` and 305 integration reference pages below. Enable specific modules at server startup with `--integrations`.
+This section documents the marketplace integrations bundled with the Google SecOps SOAR MCP server (`secops-soar-mcp`). The repository includes 294 Python integration modules in `server/secops-soar/secops_soar_mcp/marketplace/` and 310 integration reference pages below. Enable specific modules at server startup with `--integrations`.
 
 Select an integration to view its MCP tools and parameters:
 
@@ -207,6 +207,7 @@ Select an integration to view its MCP tools and parameters:
 - [Phishrod](phishrod.md)
 - [Portnox](portnox.md)
 - [PostgreSQL](postgresql.md)
+- [Proof Point PS](proof_point_ps.md)
 - [Proof Point TAP](proof_point_tap.md)
 - [Proofpoint TAP SOAR](proofpoint_tap.md)
 - [Protectwise](protectwise.md)
@@ -231,11 +232,13 @@ Select an integration to view its MCP tools and parameters:
 - [Salesforce](salesforce.md)
 - [SCC Enterprise](scc_enterprise.md)
 - [SCCM](sccm.md)
+- [Screenshot Machine](screenshot_machine.md)
 - [Sentinel One](sentinel_one.md)
 - [Sentinel One V2](sentinel_one_v2.md)
 - [Service Desk Plus](service_desk_plus.md)
 - [Service Desk Plus V3](service_desk_plus_v3.md)
 - [Service Now](service_now.md)
+- [Shodan](shodan.md)
 - [Siemplify](siemplify.md)
 - [SiemplifyThreatFuse SOAR](siemplifythreatfuse.md)
 - [SiemplifyUtilities SOAR](siemplifyutilities.md)
@@ -272,12 +275,14 @@ Select an integration to view its MCP tools and parameters:
 - [SysdigSecure SOAR](sysdigsecure.md)
 - [TalosThreatSource SOAR](talosthreatsource.md)
 - [Tanium](tanium.md)
+- [Tenable IO](tenable_io.md)
 - [Tenable Security Center](tenable_security_center.md)
 - [Threat Connect](threat_connect.md)
 - [Threat Crowd](threat_crowd.md)
 - [Threat Exchange](threat_exchange.md)
 - [Threat Q](threat_q.md)
 - [Tor](tor.md)
+- [Trend Micro Apex Central](trend_micro_apex_central.md)
 - [Trend Micro Cloud App Security](trend_micro_cloud_app_security.md)
 - [Trend Micro DDAN](trend_micro_ddan.md)
 - [Trend Micro Deep Security](trend_micro_deep_security.md)

@@ -1,8 +1,8 @@
 # Google Security Operations SIEM MCP server
 
-The `google-secops-mcp` (`secops_mcp`) server connects MCP clients to Google Security Operations (Google SecOps) SIEM using the official [Google SecOps SDK for Python (`secops-wrapper`)](https://github.com/google/secops-wrapper). It registers 69 local stdio tools across UDM search, entity enrichment, alerts, custom YARA-L 2.0 detection rules, curated detections, exclusions, data tables, reference lists, watchlists, investigations, log ingestion, feeds, and parsers.
+The `google-secops-mcp` (`secops_mcp`) server connects MCP clients to Google Security Operations (Google SecOps) SIEM using the official [Google SecOps SDK for Python (`secops-wrapper`)](https://github.com/google/secops-wrapper). It registers 70 local stdio tools across UDM search, YARA-L 2.0 statistical aggregations, entity enrichment, alerts, custom YARA-L 2.0 detection rules, curated detections, exclusions, data tables, reference lists, watchlists, investigations, log ingestion, feeds, and parsers.
 
-> **Tip:** If you prefer a Google-managed HTTPS endpoint without running a local Python process, see [Remote MCP server for Google SecOps](../remote_server.md). Use this local stdio server when you need SDK-backed helpers not exposed on the remote endpoint (such as `export_udm_search_csv`, `test_rule`, `ingest_raw_log`, `ingest_udm_events`, or `run_parser_against_sample_logs`) or per-call multi-tenant `project_id`, `customer_id`, and `region` overrides.
+> **Tip:** If you prefer a Google-managed HTTPS endpoint without running a local Python process, see [Remote MCP server for Google SecOps](../remote_server.md). Use this local stdio server when you need SDK-backed helpers not exposed on the remote endpoint (such as `get_stats`, `export_udm_search_csv`, `test_rule`, `ingest_raw_log`, `ingest_udm_events`, or `run_parser_against_sample_logs`) or per-call multi-tenant `project_id`, `customer_id`, and `region` selection (by leaving the corresponding env vars unset or setting `CHRONICLE_ALLOW_TENANT_OVERRIDE=true`).
 
 ## Configuration
 
@@ -34,6 +34,8 @@ export CHRONICLE_CUSTOMER_ID="a1b2c3d4-e5f6-4321-abcd-ef1234567890"
 export CHRONICLE_REGION="us"
 # Optional: override ADC with a service account JSON key
 # export SECOPS_SA_PATH="/path/to/service-account-key.json"
+# Optional: allow per-call tenant or region overrides when env defaults are set
+# export CHRONICLE_ALLOW_TENANT_OVERRIDE="true"
 ```
 
 On Windows PowerShell:
@@ -42,13 +44,17 @@ On Windows PowerShell:
 $Env:CHRONICLE_PROJECT_ID = "your-project-id"
 $Env:CHRONICLE_CUSTOMER_ID = "a1b2c3d4-e5f6-4321-abcd-ef1234567890"
 $Env:CHRONICLE_REGION = "us"
+# Optional: allow per-call tenant or region overrides when env defaults are set
+# $Env:CHRONICLE_ALLOW_TENANT_OVERRIDE = "true"
 ```
 
-`CHRONICLE_REGION` defaults to `"us"` and accepts multi-region and regional Google SecOps API codes (such as `"us"`, `"eu"`, `"asia-southeast1"`, or `"europe-west2"`). Every tool also accepts optional `project_id`, `customer_id`, and `region` arguments to override the environment defaults on individual calls.
+`CHRONICLE_REGION` accepts a multi-region such as `us`, `eu`, or `europe`, or a regional Chronicle endpoint such as `asia-southeast1`, `europe-west2`, or `australia-southeast1`. When unset, it defaults to `us` and allows per-call `region` selection.
+
+When `CHRONICLE_PROJECT_ID`, `CHRONICLE_CUSTOMER_ID`, or `CHRONICLE_REGION` is set in the server environment, that parameter is pinned to the configured value by default. Set `CHRONICLE_ALLOW_TENANT_OVERRIDE=true` if you want configured environment defaults while still allowing per-call tenant or region overrides.
 
 ### MCP client configuration
 
-Run from a local Git clone to access all 69 tools on `main` (including `update_rule`), loading environment variables from `.env`:
+Run from a local Git clone to access all 70 tools on `main` (including `get_stats` and `update_rule`), loading environment variables from `.env`:
 
 ```json
 {
@@ -91,18 +97,33 @@ Or run the published PyPI package via `uvx`:
 }
 ```
 
+### Parameter-based tenant selection
+
+Each tool accepts optional `project_id`, `customer_id`, and `region` parameters. Dynamic per-call tenant selection works when the corresponding `CHRONICLE_PROJECT_ID`, `CHRONICLE_CUSTOMER_ID`, or `CHRONICLE_REGION` environment variable is left unset, or when `CHRONICLE_ALLOW_TENANT_OVERRIDE=true` is explicitly configured on the server:
+
+```python
+search_security_events(
+  text="suspicious PowerShell execution",
+  project_id="different-project-id",
+  customer_id="different-customer-id",
+  region="eu",
+)
+```
+
 For corporate proxy and custom TLS CA configuration (`HTTP_PROXY`, `HTTPS_PROXY`, and `REQUESTS_CA_BUNDLE`), see [Corporate proxies and custom TLS certificates](../usage_guide.md#corporate-proxies-and-custom-tls-certificates).
 
 ## Tools
 
-All 69 tools accept optional `project_id`, `customer_id`, and `region` parameters that fall back to `CHRONICLE_PROJECT_ID`, `CHRONICLE_CUSTOMER_ID`, and `CHRONICLE_REGION`.
+All 70 tools accept optional `project_id`, `customer_id`, and `region` parameters. When `CHRONICLE_PROJECT_ID`, `CHRONICLE_CUSTOMER_ID`, or `CHRONICLE_REGION` is set, those values are pinned unless `CHRONICLE_ALLOW_TENANT_OVERRIDE=true` is set.
 
-### UDM event search and export (4 tools)
+### UDM event search, stats, and export (5 tools)
 
 - **`search_security_events(text, project_id=None, customer_id=None, hours_back=24, start_time=None, end_time=None, max_events=100, region=None)`**
   - Translates a natural-language request (`text`) into a Unified Data Model (UDM) query and executes it against Google SecOps SIEM over `hours_back` (default `24`) or an explicit ISO 8601 `start_time` and `end_time` window, returning both the generated UDM query and up to `max_events` events.
 - **`search_udm(query, hours_back=24, start_time=None, end_time=None, max_events=None, project_id=None, customer_id=None, region=None)`**
   - Executes an explicit UDM query string (for example, `metadata.event_type = "PROCESS_LAUNCH" and target.process.file.full_path = /powershell/ nocase`) over `hours_back` or an ISO 8601 `start_time` and `end_time` range.
+- **`get_stats(query, hours_back=24, start_time=None, end_time=None, max_values=60, timeout=120, project_id=None, customer_id=None, region=None)`**
+  - Runs a YARA-L 2.0 statistical and aggregation query (`match:` / `outcome:` / optional `order:` and `limit:`) against UDM events, returning structured `columns`, `rows`, and `total_rows` for top-N rankings, frequency counts, long-tail analysis, and time-bucketed roll-ups. Statistical query results are available two hours after ingestion.
 - **`export_udm_search_csv(query, fields, hours_back=24, start_time=None, end_time=None, case_insensitive=True, project_id=None, customer_id=None, region=None)`**
   - Exports UDM search results for `query` across the specified UDM `fields` list as CSV text.
 - **`find_udm_field_values(query, page_size=None, project_id=None, customer_id=None, region=None)`**

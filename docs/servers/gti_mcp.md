@@ -4,20 +4,25 @@ The `gti-mcp` server connects MCP clients to the Google Threat Intelligence (GTI
 
 ## Configuration
 
-### API key setup
+### API key and upload directory setup
 
-Obtain an API key from your profile in Google Threat Intelligence or [VirusTotal](https://www.virustotal.com) and expose it as `VT_APIKEY`.
+Obtain an API key from your profile in Google Threat Intelligence or [VirusTotal](https://www.virustotal.com) and expose it as `VT_APIKEY`:
+
+- **`VT_APIKEY`** (required): Your VirusTotal or Google Threat Intelligence API key.
+- **`GTI_ALLOWED_UPLOAD_DIR`** (optional): Absolute path to an existing local directory for file uploads. When set, registers the `analyse_file` tool and restricts uploads to regular files within this directory (must not be the filesystem root). If set to an invalid value (such as a relative path, non-existent path, non-directory, or filesystem root), the server raises a `ValueError` and refuses to start.
 
 On macOS and Linux:
 
 ```bash
 export VT_APIKEY="your-vt-api-key"
+export GTI_ALLOWED_UPLOAD_DIR="/path/to/uploads"
 ```
 
 On Windows PowerShell:
 
 ```powershell
 $Env:VT_APIKEY = "your-vt-api-key"
+$Env:GTI_ALLOWED_UPLOAD_DIR = "C:\path\to\uploads"
 ```
 
 See [Setting up environment variables](../usage_guide.md#setting-up-environment-variables) for persistent shell and `.env` setup.
@@ -69,7 +74,7 @@ For corporate proxy and custom TLS CA configuration (`HTTP_PROXY`, `HTTPS_PROXY`
 
 ## Tools
 
-`gti-mcp` registers 36 tools across 6 capability groups.
+`gti-mcp` registers 35 tools by default across 6 capability groups (36 tools when `GTI_ALLOWED_UPLOAD_DIR` is set to enable `analyse_file`).
 
 ### Collections and threats (17 tools)
 
@@ -99,7 +104,7 @@ GTI models threat actors, malware families, campaigns, software toolkits, threat
 - **`get_entities_related_to_a_file(hash, relationship_name, descriptors_only, limit=10)`**: Lists entities linked to a file hash, including `behaviours`, `contacted_domains`, `contacted_ips`, `contacted_urls`, `dropped_files`, `embedded_domains`, `embedded_ips`, `embedded_urls`, `execution_parents`, and `associations`.
 - **`get_file_behavior_report(file_behaviour_id)`**: Retrieves a single sandbox detonation report identified by `<file_hash>_<sandbox_name>`.
 - **`get_file_behavior_summary(hash)`**: Aggregates behavioral observations (processes, registry keys, mutexes, DNS queries, and MITRE ATT&CK techniques) across all sandboxes for a file hash.
-- **`analyse_file(file_path)`**: Uploads a local file (specified as an absolute path) to VirusTotal and returns the analysis report.
+- **`analyse_file(file_path)`**: Uploads a local file to VirusTotal and returns the analysis report. Disabled by default; set `GTI_ALLOWED_UPLOAD_DIR` to an absolute directory path to enable uploads of regular files within that directory.
 
   > **Warning:** `analyse_file` uploads the raw file contents to VirusTotal, where samples are shared with the VirusTotal intelligence community according to your account tier. Do not pass confidential documents, credentials, or proprietary binaries unless your organization permits external submission. Use `get_file_report(hash)` for hash-only lookups.
 

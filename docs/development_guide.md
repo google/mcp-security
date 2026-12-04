@@ -17,10 +17,6 @@ mcp-security/
 │   └── conf.py                 # Sphinx configuration and HTML post-processing
 ├── extensions/
 │   └── google-secops/          # Portable Agent Skills and remote/local tool map
-├── run-with-google-adk/        # Google ADK v2 security agent (mcp-security-agent)
-│   ├── src/mcp_security_agent/ # CLI, FastAPI server, and MCP toolset wiring
-│   ├── sample_servers_to_integrate/
-│   └── tests/                  # Hermetic ADK agent unit tests
 └── server/                     # Standalone Python FastMCP servers
     ├── gti/                    # Google Threat Intelligence (gti-mcp)
     ├── scc/                    # Security Command Center v2 (scc-mcp)
@@ -95,9 +91,6 @@ uv run --directory server/gti --with pytest --with pytest-asyncio --with pytest-
 
 # Security Command Center server
 uv run --directory server/scc --with pytest --with pytest-asyncio --with pytest-mock pytest tests/
-
-# Google ADK security agent
-uv run --directory run-with-google-adk --extra test pytest tests/
 ```
 
 ## Build and verify documentation

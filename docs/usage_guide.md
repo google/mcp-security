@@ -25,6 +25,8 @@ Before configuring a server, set up authentication and `uv`:
 
 3. **Python package runner (`uv`)**:
    - Install `uv` from the [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/) to run the MCP servers in isolated virtual environments.
+4. **MCP client or agent framework**:
+   - Any MCP-compatible client (such as Gemini CLI, Antigravity, Goose, Claude Code, Claude Desktop, Cursor, or VS Code / Cline), or a Python [Google ADK (Agent Development Kit)](https://google.github.io/adk-docs/) agent using `McpToolset` (see [Remote MCP server](remote_server.md)).
 
 ## Getting started
 
@@ -55,7 +57,7 @@ Most MCP clients use the same `command`, `args`, and `env` fields inside a JSON 
 | [Claude Desktop](https://claude.ai/download) | macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`<br>Windows: `%APPDATA%\Claude\claude_desktop_config.json` | JSON (`mcpServers`) |
 | Cursor | `~/.cursor/mcp.json` or workspace `.cursor/mcp.json` | JSON (`mcpServers`) |
 | VS Code / [Cline](https://cline.bot/) | `.vscode/mcp.json` or `cline_mcp_settings.json` ([sample config on GitHub](https://github.com/google/mcp-security/blob/main/cline_mcp_settings.json.example)) | JSON (`servers` or `mcpServers`) |
-| [Google ADK security agent](adk_agent.md) | `run-with-google-adk/.env` | `.env` file (`mcp-security-agent`) |
+| [Google ADK (Agent Development Kit)](https://google.github.io/adk-docs/) | Python agent using `McpToolset` | Python (`StdioConnectionParams` or `StreamableHTTPConnectionParams`; see [Remote MCP server](remote_server.md)) |
 
 #### Goose configuration example
 
@@ -87,16 +89,6 @@ extensions:
       - gti_mcp
     env_keys:
       - VT_APIKEY
-```
-
-#### Prebuilt Google ADK agent
-
-To run the repository's standalone terminal and web investigation agent instead of an external IDE client, see the [Google ADK security agent guide](adk_agent.md):
-
-```bash
-cd run-with-google-adk
-cp .env.example .env
-uv run mcp-security-agent chat --secops
 ```
 
 ## MCP server configuration reference
