@@ -300,3 +300,24 @@ Below is a list of documented integrations. Select an integration to view its sp
  * [Zendesk](zendesk.md)
  * [Zoho Desk](zoho_desk.md)
  * [Zscaler](zscaler.md)
+
+## Additional integration pages
+
+The following pages were present in `docs/soar_integrations/` but were not
+linked from this index. Several are alternate slugs for an integration that is
+already listed above.
+
+ * [Proofpoint TAP](proofpoint_tap.md)
+ * [ReversingLabs A1000 (alternate)](reversinglabs_a1000.md)
+ * [RiskIQ PassiveTotal](risk_iq_passive_total.md)
+ * [SSLLabs (alternate)](ssllabs.md)
+ * [StellarCyberStarlight (alternate)](stellarcyberstarlight.md)
+ * [SumoLogicCloudSIEM](sumologiccloudsiem.md)
+ * [SymantecBlueCoatProxySG (alternate)](symantecbluecoatproxysg.md)
+ * [SysdigSecure](sysdigsecure.md)
+ * [Trend Micro Vision One](trend_micro_vision_one.md)
+ * [VMRay Analyzer (alternate)](vm_ray_analyzer.md)
+ * [VMware Carbon Black App Control](vmware_carbon_black_app_control.md)
+ * [VMware vCenter](vmware_v_center.md)
+ * [Windows Defender ATP](windows_defender_atp.md)
+ * [X-Force Exchange (alternate)](x_force_exchange.md)

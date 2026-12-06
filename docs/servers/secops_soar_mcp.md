@@ -609,8 +609,9 @@ Tools for sending notifications to Slack:
 
 Tools for sending email notifications:
 
-- **`email_send_notification(case_id, recipients, subject=None, body=None, include_details=True)`**
-  - Sends an email notification about a case
+- **`email_v2_send_email(case_id, alert_group_identifiers, recipients, subject, content, cc=None, bcc=None, attachments_paths=None, ...)`**
+  - Sends an email through the configured Email V2 integration
+  - See [Email V2](../soar_integrations/email_v2.md) for the full parameter list
 
 ## Usage Examples
 
