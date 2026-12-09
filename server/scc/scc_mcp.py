@@ -501,7 +501,14 @@ async def search_findings_by_compliance(
                 "severity": severity,
                 "state": state,
             },
-            "more_findings_may_exist": scanned_count >= fetch_limit and len(matched_findings) >= max_findings,
+            # Either stop condition truncates the result set on its own: the
+            # scan can run out of budget before max_findings is full, and
+            # max_findings can fill before the scan budget is spent. Requiring
+            # both would report a truncated search as complete.
+            "more_findings_may_exist": (
+                len(matched_findings) >= max_findings
+                or scanned_count >= fetch_limit
+            ),
         }
 
     except google_exceptions.NotFound as e:
