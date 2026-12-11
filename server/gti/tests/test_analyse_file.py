@@ -693,10 +693,12 @@ def test_fresh_module_startup_registration_unset_vs_set(tmp_path):
 
   unset_tools = _run_fresh_server(None)
   assert "analyse_file" not in unset_tools
+  assert "submit_file" not in unset_tools
 
   set_tools = _run_fresh_server(str(tmp_path))
   assert "analyse_file" in set_tools
-  assert set_tools - unset_tools == {"analyse_file"}
+  assert "submit_file" in set_tools
+  assert set_tools - unset_tools == {"analyse_file", "submit_file"}
 
 
 def test_basename_file_reader_aiohttp_payload_size_and_seek(tmp_path):
