@@ -104,6 +104,20 @@ $Env:VT_APIKEY = "your-vt-api-key"
 $Env:GTI_ALLOWED_UPLOAD_DIR = "C:\path\to\uploads"
 ```
 
+### Corporate Proxy Configuration
+
+The server honors standard proxy environment variables (`HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY`). To run behind a corporate proxy, set these variables in your environment or pass them in the `env` block of your MCP client settings:
+
+```json
+"env": {
+  "VT_APIKEY": "${VT_APIKEY}",
+  "HTTP_PROXY": "http://proxy.corp.example.com:8080",
+  "HTTPS_PROXY": "http://proxy.corp.example.com:8080"
+}
+```
+
+If your corporate proxy intercepts TLS traffic, set `SSL_CERT_FILE` to the path of your corporate CA certificate bundle. See `docs/usage_guide.md` for details.
+
 ## License
 
 Apache 2.0
