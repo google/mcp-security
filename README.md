@@ -350,9 +350,9 @@ Refer to the [usage guide](docs/usage_guide.md#setting-up-environment-variables)
 Running the MCP Server from the CLI (and outside of your MCP client) can reveal issues:
 ```
 uv --verbose \
-  --directory "/path/to/the/repo/server/scc" \
+  --directory "/Users/dandye/Projects/google-mcp-security/server/scc" \
   run \
-  --env-file "/path/to/the/repo/.env" \
+  --env-file "/Users/dandye/Projects/google-mcp-security/.env" \
   scc_mcp.py
 ```
 

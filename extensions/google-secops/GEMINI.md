@@ -64,11 +64,11 @@ You will be prompted for two environment variables for the MCP configuration:
 
 ### 1. Setup Assistant (Gemini CLI) (`secops-setup-gemini-cli`)
 *   **Trigger**: "Help me set up the Gemini CLI", "Configure Gemini CLI for SecOps".
-*   **Function**: checks Google Cloud Application Default Credentials (ADC), then guides you to add or update the `remote-mcp-secops` configuration in your Gemini settings (`~/.gemini/settings.json`).
+*   **Function**: checks for `uv` and Google Cloud authentication, then guides you to add the correct `secops-hosted-mcp` configuration to your Gemini settings (`~/.gemini/config.json`).
 
 ### 2. Setup Assistant (Antigravity) (`secops-setup-antigravity`)
 *   **Trigger**: "Help me set up Antigravity", "Configure Antigravity for SecOps".
-*   **Function**: checks for Google Cloud authentication and environment variables, then merges the correct `remote-secops-investigate` and `remote-secops-admin` configuration into your Antigravity settings (`~/.gemini/config/mcp_config.json`, or `~/.gemini/antigravity/mcp_config.json` on older IDE builds).
+*   **Function**: checks for Google Cloud authentication and environment variables, then merges the correct `remote-secops-investigate` and `remote-secops-admin` configuration into your Antigravity settings (`~/.gemini/antigravity/mcp_config.json`).
 
 ### 3. Alert Triage (`secops-triage`)
 *   **Trigger**: "Triage alert [ID]", "Analyze case [ID]".
