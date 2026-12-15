@@ -21,8 +21,49 @@ from typing import Any
 import aiohttp
 
 from logger_utils import get_logger
+from secops_soar_mcp.utils import consts
 
 logger = get_logger(__name__)
+
+
+_MAX_ERROR_DETAIL = 500
+
+
+class SoarApiError(Exception):
+    """A SOAR API request failed with an HTTP error status or a transport error."""
+
+
+async def _error_detail(response: aiohttp.ClientResponse) -> str:
+    """Returns ': <start of the response body>' for an error message, or ''."""
+    try:
+        body = (await response.text()).strip()
+    except (aiohttp.ClientError, UnicodeDecodeError, TimeoutError):
+        return ""
+    if not body:
+        return ""
+    if len(body) > _MAX_ERROR_DETAIL:
+        body = body[:_MAX_ERROR_DETAIL] + "..."
+    return ": " + body
+
+
+def _transport_error_message(method: str, path: str, error: Exception) -> str:
+    """Describes a transport failure without the URL, which aiohttp puts in
+    some exception messages together with the query string."""
+    reason = type(error).__name__
+    strerror = getattr(error, "strerror", None)
+    if strerror:
+        reason += f" ({strerror})"
+    message = f"SOAR API {method} {path} failed: {reason}"
+    # A connection that was never made cannot have changed anything. Any other
+    # failure may come after SOAR received the request, so a write may have run.
+    if method != "GET" and not isinstance(
+        error, (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError)
+    ):
+        message += (
+            ". The request may have reached SOAR, so the outcome is unknown;"
+            " check SOAR before retrying."
+        )
+    return message
 
 
 class HttpClient:
@@ -102,25 +143,14 @@ class HttpClient:
             params: Query parameters as a dictionary.
 
         Returns:
-            The response as a JSON object, or None if an error occurred.
+            The response as a JSON object, or None if the response body is
+            empty or not JSON.
+
+        Raises:
+            SoarApiError: The API returned an HTTP error status, or the
+                request failed in transport (connection error, timeout).
         """
-        endpoint = self._validate_endpoint(endpoint)
-        headers = await self._get_headers()
-        try:
-            async with self._get_session().get(
-                self.base_url + endpoint, params=params, headers=headers
-            ) as response:
-                response.raise_for_status()  # Raise an exception for 4xx/5xx responses
-                return await response.json()
-        except aiohttp.ClientResponseError as e:
-            logger.debug("HTTP error occurred: %s", e)
-        except (ssl.SSLError, aiohttp.ClientSSLError):
-            # Don't mask certificate configuration problems as a plain
-            # "no data" result; callers need to see and report on these.
-            raise
-        except Exception as e:
-            logger.debug("An error occurred: %s", e)
-        return None
+        return await self._request("GET", endpoint, params=params)
 
     async def post(
         self,
@@ -136,27 +166,14 @@ class HttpClient:
             params: Query parameters as a dictionary.
 
         Returns:
-            The response as a JSON object, or None if an error occurred.
+            The response as a JSON object, or None if the response body is
+            empty or not JSON.
+
+        Raises:
+            SoarApiError: The API returned an HTTP error status, or the
+                request failed in transport (connection error, timeout).
         """
-        endpoint = self._validate_endpoint(endpoint)
-        headers = await self._get_headers()
-        try:
-            async with self._get_session().post(
-                self.base_url + endpoint, json=req, params=params, headers=headers
-            ) as response:
-                response.raise_for_status()
-                data = await response.content.read()
-                decoded_data = data.decode("utf-8")
-                return json.loads(decoded_data)
-        except aiohttp.ClientResponseError as e:
-            logger.debug("HTTP error occurred: %s", e)
-        except (ssl.SSLError, aiohttp.ClientSSLError):
-            # Don't mask certificate configuration problems as a plain
-            # "no data" result; callers need to see and report on these.
-            raise
-        except Exception as e:
-            logger.debug("An error occurred: %s", e)
-        return None
+        return await self._request("POST", endpoint, json=req, params=params)
 
     async def patch(
         self,
@@ -172,25 +189,53 @@ class HttpClient:
             params: Query parameters as a dictionary.
 
         Returns:
-            The response as a JSON object, or None if an error occurred.
+            The response as a JSON object, or None if the response body is
+            empty or not JSON.
+
+        Raises:
+            SoarApiError: The API returned an HTTP error status, or the
+                request failed in transport (connection error, timeout).
         """
+        return await self._request("PATCH", endpoint, json=req, params=params)
+
+    async def _request(self, method: str, endpoint: str, **kwargs: Any):
         endpoint = self._validate_endpoint(endpoint)
+        # The query string can carry page tokens; keep it out of error text.
+        path = endpoint.partition("?")[0]
+        if not self.base_url:
+            raise SoarApiError(
+                f"SOAR URL is not configured; set the {consts.ENV_SOAR_URL} "
+                "environment variable."
+            )
         headers = await self._get_headers()
+        send = getattr(self._get_session(), method.lower())
         try:
-            async with self._get_session().patch(
-                self.base_url + endpoint, json=req, params=params, headers=headers
+            async with send(
+                self.base_url + endpoint, headers=headers, **kwargs
             ) as response:
-                response.raise_for_status()
-                return await response.json()
-        except aiohttp.ClientResponseError as e:
-            logger.debug("HTTP error occurred: %s", e)
+                try:
+                    response.raise_for_status()
+                except aiohttp.ClientResponseError as e:
+                    status = f"HTTP {e.status} {e.message}".rstrip()
+                    raise SoarApiError(
+                        f"SOAR API {method} {path} returned {status}"
+                        + await _error_detail(response)
+                    ) from e
+                data = await response.content.read()
+                charset = response.charset or "utf-8"
         except (ssl.SSLError, aiohttp.ClientSSLError):
             # Don't mask certificate configuration problems as a plain
             # "no data" result; callers need to see and report on these.
             raise
-        except Exception as e:
-            logger.debug("An error occurred: %s", e)
-        return None
+        except (aiohttp.ClientError, TimeoutError) as e:
+            raise SoarApiError(_transport_error_message(method, path, e)) from e
+        if not data.strip():
+            return None
+        try:
+            return json.loads(data.decode(charset))
+        except (ValueError, LookupError) as e:
+            logger.debug("Response from %s %s is not JSON: %s", method, path, e)
+            return None
 
     async def close(self):
         if self._session is not None:

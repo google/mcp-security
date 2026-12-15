@@ -57,6 +57,7 @@ class _FakeResponse:
     def __init__(self, data: dict[str, Any] | None = None) -> None:
         self._data = {"ok": True} if data is None else data
         self.content = _FakeContent(json.dumps(self._data).encode("utf-8"))
+        self.charset = None
 
     async def __aenter__(self) -> Self:
         return self

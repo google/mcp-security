@@ -23,7 +23,7 @@ import aiohttp
 import pytest
 
 from secops_soar_mcp import bindings
-from secops_soar_mcp.http_client import HttpClient
+from secops_soar_mcp.http_client import HttpClient, SoarApiError
 
 
 class _RaisingSession:
@@ -49,11 +49,12 @@ async def test_http_client_get_reraises_ssl_error():
 
 
 @pytest.mark.asyncio
-async def test_http_client_get_swallows_generic_connection_error():
+async def test_http_client_get_reports_generic_connection_error():
     client = HttpClient("https://example.com", "app-key")
     client._session = _RaisingSession(aiohttp.ClientConnectionError("refused"))
 
-    assert await client.get("/some/endpoint") is None
+    with pytest.raises(SoarApiError, match="ClientConnectionError"):
+        await client.get("/some/endpoint")
 
 
 @pytest.mark.asyncio
