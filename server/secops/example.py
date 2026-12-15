@@ -36,6 +36,27 @@ CUSTOMER_ID = os.environ.get(
 REGION = os.environ.get('CHRONICLE_REGION', 'us')
 
 
+def _extract_events(events_result: dict) -> tuple[int, list, str | None]:
+  """Unpack total count, event records, and optional error from search_security_events."""
+  events_payload = events_result.get('events')
+  if not isinstance(events_payload, dict):
+    return 0, [], None
+  error = events_payload.get('error')
+  raw_events = events_payload.get('events')
+  event_list = raw_events if isinstance(raw_events, list) else []
+  total_events = events_payload.get('total_events')
+  if total_events is None:
+    total_events = len(event_list)
+  return total_events, event_list, error
+
+
+def _unwrap_udm_event(event_wrapper: dict) -> dict:
+  """Return the UDM payload from a Chronicle :udmSearch event wrapper."""
+  if not isinstance(event_wrapper, dict):
+    return {}
+  return event_wrapper.get('udm') or event_wrapper.get('event') or {}
+
+
 # Chronicle security examples
 async def security_examples(
     project_id: str, customer_id: str, region: str
@@ -61,18 +82,19 @@ async def security_examples(
   )
 
   # Handling the JSON response
-  total_events = events_result.get('total_events', 0)
-  event_list = events_result.get('events', [])
-
-  print(
-      f'Found {total_events} events, showing details for'
-      f' {len(event_list)} events:'
-  )
+  total_events, event_list, error = _extract_events(events_result)
+  if error:
+    print(f'Error searching events: {error}')
+  else:
+    print(
+        f'Found {total_events} events, showing details for'
+        f' {len(event_list)} events:'
+    )
 
   # Process the events
   for i, event_wrapper in enumerate(event_list, 1):
-    # Extract the actual event data from the wrapper
-    event = event_wrapper.get('event', {})
+    # Extract the actual UDM event data from the wrapper
+    event = _unwrap_udm_event(event_wrapper)
 
     # Extract metadata
     metadata = event.get('metadata', {})
@@ -101,8 +123,12 @@ async def security_examples(
     network = event.get('network', {})
     if 'ipProtocol' in network:
       print(f"  Protocol: {network.get('ipProtocol', 'Unknown')}")
-    if 'application_protocol' in network:
-      print(f"  Application: {network.get('application_protocol', 'Unknown')}")
+    app_protocol = (
+        network.get('applicationProtocol')
+        or network.get('application_protocol')
+    )
+    if app_protocol:
+      print(f'  Application: {app_protocol}')
 
   # Example 2: Get security alerts
   print('\nExample 2: Get security alerts')
@@ -162,18 +188,19 @@ async def security_examples(
     )
 
     # Process results
-    total_nl_events = nl_events.get('total_events', 0)
-    nl_event_list = nl_events.get('events', [])
-
-    print(
-        f'Found {total_nl_events} events, showing details for'
-        f' {len(nl_event_list)} events:'
-    )
+    total_nl_events, nl_event_list, nl_error = _extract_events(nl_events)
+    if nl_error:
+      print(f'Error searching events: {nl_error}')
+    else:
+      print(
+          f'Found {total_nl_events} events, showing details for'
+          f' {len(nl_event_list)} events:'
+      )
 
     # Display the first few events
     for i, event_wrapper in enumerate(nl_event_list[:3], 1):
-      # Extract the actual event data from the wrapper
-      event = event_wrapper.get('event', {})
+      # Extract the actual UDM event data from the wrapper
+      event = _unwrap_udm_event(event_wrapper)
 
       # Extract metadata
       metadata = event.get('metadata', {})
@@ -214,17 +241,20 @@ async def security_examples(
       )
 
       # Process results
-      total_custom_events = custom_events.get('total_events', 0)
-      custom_event_list = custom_events.get('events', [])
-
-      print(
-          f'Found {total_custom_events} events, showing'
-          f' {len(custom_event_list)} events'
+      total_custom_events, custom_event_list, custom_error = _extract_events(
+          custom_events
       )
+      if custom_error:
+        print(f'Error searching events: {custom_error}')
+      else:
+        print(
+            f'Found {total_custom_events} events, showing'
+            f' {len(custom_event_list)} events'
+        )
 
       # Display the events
       for i, event_wrapper in enumerate(custom_event_list, 1):
-        event = event_wrapper.get('event', {})
+        event = _unwrap_udm_event(event_wrapper)
         metadata = event.get('metadata', {})
         event_time = metadata.get('eventTimestamp', 'Unknown')
         event_type = metadata.get('eventType', 'Unknown')
