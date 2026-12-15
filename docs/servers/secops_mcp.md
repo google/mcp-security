@@ -1411,4 +1411,3 @@ AI: Manual enrichment action dispatched. VirusTotal reputation and ASN data atta
 - [UDM Schema Reference](https://cloud.google.com/chronicle/docs/reference/udm-field-list)
 - [Chronicle Security Operations Overview](https://cloud.google.com/chronicle/docs/overview)
 - [Chronicle Query Language Syntax](https://cloud.google.com/chronicle/docs/reference/yara-l-2-0-syntax)
-

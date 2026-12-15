@@ -1728,5 +1728,3 @@ async def batch_create_case_comments(
     except Exception as e:
         logger.error("Error batch creating case comments: %s", e)
         return {"error": f"Failed to batch create case comments: {str(e)}"}
-
-

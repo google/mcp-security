@@ -810,5 +810,3 @@ async def list_alert_views(
     except Exception as e:
         logger.error("Error listing alert views: %s", e)
         return {"error": f"Failed to list alert views: {str(e)}"}
-
-
