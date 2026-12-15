@@ -605,13 +605,6 @@ Tools for sending notifications to Slack:
 - **`slack_send_notification(case_id, channel, message=None, include_details=True)`**
   - Sends a notification about a case to a Slack channel
 
-#### Email Integration
-
-Tools for sending email notifications:
-
-- **`email_send_notification(case_id, recipients, subject=None, body=None, include_details=True)`**
-  - Sends an email notification about a case
-
 ## Usage Examples
 
 ### Example 1: Case Investigation Workflow

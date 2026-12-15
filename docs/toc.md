@@ -4,7 +4,7 @@
 *   [Usage Guide](usage_guide.md)
 *   [Agentic Detection Engineering](agentic_detection_engineering.md)
 *   [Google SecOps Extension](google_secops_extension.md)
-*   [Servers](servers/index.md)
+*   Servers
     *   [Remote MCP Server](remote_server.md)
     *   [Google Threat Intelligence](servers/gti_mcp.md)
     *   [Security Command Center](servers/scc_mcp.md)
