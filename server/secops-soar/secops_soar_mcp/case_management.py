@@ -993,9 +993,21 @@ def register_tools(mcp: FastMCP):
         case_comments_coro = bindings.http_client.get(
             Endpoints.BASE_CASE_COMMENTS_URL.format(CASE_ID=encoded_case_id)
         )
-        results = await asyncio.gather(case_coro, case_alerts_coro, case_comments_coro)
+        results = await asyncio.gather(
+            case_coro, case_alerts_coro, case_comments_coro, return_exceptions=True
+        )
+        for result in results:
+            if not isinstance(result, Exception) and isinstance(result, BaseException):
+                raise result
+        failures = [r for r in results if isinstance(r, Exception)]
+        if len(failures) == len(results):
+            raise failures[0]
+        # Keep the parts that loaded; report each failed part in its place.
+        details, alerts, comments = (
+            {"error": str(r)} if isinstance(r, Exception) else r for r in results
+        )
         return {
-            "case_details": results[0],
-            "case_alerts": results[1],
-            "case_comments": results[2],
+            "case_details": details,
+            "case_alerts": alerts,
+            "case_comments": comments,
         }

@@ -19,7 +19,7 @@ import ssl
 import aiohttp
 import dotenv
 from logger_utils import get_logger
-from secops_soar_mcp.http_client import HttpClient
+from secops_soar_mcp.http_client import HttpClient, SoarApiError
 from secops_soar_mcp.utils import consts
 
 dotenv.load_dotenv()
@@ -29,6 +29,11 @@ logger = get_logger(__name__)
 
 http_client: HttpClient = None
 valid_scopes = set()
+
+_CREDENTIALS_ERROR_MESSAGE = (
+    "Failed to fetch valid scopes from SOAR, please make sure you have "
+    "configured the right SOAR credentials. Shutting down..."
+)
 
 _CERTIFICATE_ERROR_MESSAGE = (
     "Failed to fetch valid scopes from SOAR due to an SSL certificate "
@@ -47,10 +52,10 @@ async def _get_valid_scopes():
         valid_scopes_list = await http_client.get(consts.Endpoints.GET_SCOPES)
     except (ssl.SSLError, aiohttp.ClientSSLError) as e:
         raise RuntimeError(_CERTIFICATE_ERROR_MESSAGE) from e
+    except SoarApiError as e:
+        raise RuntimeError(f"{_CREDENTIALS_ERROR_MESSAGE} ({e})") from e
     if valid_scopes_list is None:
-        raise RuntimeError(
-            "Failed to fetch valid scopes from SOAR, please make sure you have configured the right SOAR credentials. Shutting down..."
-        )
+        raise RuntimeError(_CREDENTIALS_ERROR_MESSAGE)
     return set(valid_scopes_list)
 
 
