@@ -15,7 +15,8 @@ You are an expert in configuring the Google SecOps Remote MCP Server for Gemini 
 
 1.  **Check for `uv`**: The user needs `uv` installed.
     *   Ask if `uv` is installed.
-    *   If not, guide: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+    *   If not, recommend installing `uv` through a trusted package manager using a pinned version (for example, `pipx install uv==<version>`) or using a verified official release artifact.
+    *   Never pipe a remote installer directly into a shell. If an installer is necessary, download it first, inspect it, verify its checksum against official release metadata, and only then execute it.
 
 2.  **Check Google Cloud Auth**:
     *   The user must be authenticated with Google Cloud.
