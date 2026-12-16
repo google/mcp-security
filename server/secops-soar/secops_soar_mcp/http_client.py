@@ -19,6 +19,7 @@ import urllib.parse
 from typing import Any
 
 import aiohttp
+from yarl import URL
 
 from logger_utils import get_logger
 from secops_soar_mcp.utils import consts
@@ -208,21 +209,55 @@ class HttpClient:
                 "environment variable."
             )
         headers = await self._get_headers()
-        send = getattr(self._get_session(), method.lower())
+        session = self._get_session()
+        url = self.base_url + endpoint
+        request_method = method
+        request_kwargs = kwargs.copy()
+        redirects = 0
         try:
-            async with send(
-                self.base_url + endpoint, headers=headers, **kwargs
-            ) as response:
-                try:
-                    response.raise_for_status()
-                except aiohttp.ClientResponseError as e:
-                    status = f"HTTP {e.status} {e.message}".rstrip()
-                    raise SoarApiError(
-                        f"SOAR API {method} {path} returned {status}"
-                        + await _error_detail(response)
-                    ) from e
-                data = await response.content.read()
-                charset = response.charset or "utf-8"
+            while True:
+                send = getattr(session, request_method.lower())
+                async with send(
+                    url, headers=headers, allow_redirects=not bool(headers),
+                    **request_kwargs
+                ) as response:
+                    if headers and response.status in (301, 302, 303, 307, 308):
+                        location = response.headers.get("Location")
+                        if not location:
+                            raise SoarApiError(
+                                f"SOAR API {method} {path} returned a redirect"
+                                " without Location"
+                            )
+                        target = response.url.join(URL(location))
+                        if target.origin() != response.url.origin():
+                            raise SoarApiError(
+                                f"SOAR API {method} {path} refused a"
+                                " cross-origin redirect"
+                            )
+                        if redirects >= 10:
+                            raise SoarApiError(
+                                f"SOAR API {method} {path} failed: TooManyRedirects"
+                            )
+                        redirects += 1
+                        url = str(target)
+                        request_kwargs.pop("params", None)
+                        if response.status == 303 or (
+                            response.status in (301, 302) and request_method == "POST"
+                        ):
+                            request_method = "GET"
+                            request_kwargs.pop("json", None)
+                        continue
+                    try:
+                        response.raise_for_status()
+                    except aiohttp.ClientResponseError as e:
+                        status = f"HTTP {e.status} {e.message}".rstrip()
+                        raise SoarApiError(
+                            f"SOAR API {method} {path} returned {status}"
+                            + await _error_detail(response)
+                        ) from e
+                    data = await response.content.read()
+                    charset = response.charset or "utf-8"
+                    break
         except (ssl.SSLError, aiohttp.ClientSSLError):
             # Don't mask certificate configuration problems as a plain
             # "no data" result; callers need to see and report on these.

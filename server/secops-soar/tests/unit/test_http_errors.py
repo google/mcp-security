@@ -58,14 +58,14 @@ async def serve() -> AsyncIterator:
     runners: list[web.AppRunner] = []
     clients: list[HttpClient] = []
 
-    async def start(routes) -> HttpClient:
+    async def start(routes, host="127.0.0.1") -> HttpClient:
         runner = web.AppRunner(_app(routes))
         await runner.setup()
-        site = web.TCPSite(runner, "127.0.0.1", 0)
+        site = web.TCPSite(runner, host, 0)
         await site.start()
         runners.append(runner)
         port = site._server.sockets[0].getsockname()[1]
-        client = HttpClient(f"http://127.0.0.1:{port}", "test-app-key")
+        client = HttpClient(f"http://{host}:{port}", "test-app-key")
         clients.append(client)
         return client
 
@@ -78,6 +78,77 @@ async def serve() -> AsyncIterator:
 
 def _json(status: int, body: dict) -> web.Response:
     return web.json_response(body, status=status)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [302, 307])
+@pytest.mark.parametrize("host", ["127.0.0.1", "127.0.0.2"])
+async def test_cross_origin_redirect_does_not_send_app_key(
+    serve, monkeypatch, status, host
+):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,127.0.0.2")
+    received = []
+
+    async def destination(request: web.Request) -> web.Response:
+        received.append(request.headers.get("AppKey"))
+        return _json(200, {"ok": True})
+
+    other = await serve({("GET", "/destination"): destination}, host=host)
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=status,
+                headers={"Location": other.base_url + "/destination"},
+            )
+        }
+    )
+
+    with pytest.raises(SoarApiError, match="redirect"):
+        await client.get(CASES)
+
+    assert received == []
+
+
+@pytest.mark.asyncio
+async def test_same_host_redirect_keeps_app_key(serve):
+    async def destination(request: web.Request) -> web.Response:
+        assert request.headers.get("AppKey") == "test-app-key"
+        return _json(200, {"ok": True})
+
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=302, headers={"Location": "/destination"}
+            ),
+            ("GET", "/destination"): destination,
+        }
+    )
+
+    assert await client.get(CASES) == {"ok": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status, expected_method", [(302, "GET"), (307, "POST")])
+async def test_same_host_post_redirect_keeps_aiohttp_method_rules(
+    serve, status, expected_method
+):
+    async def destination(request: web.Request) -> web.Response:
+        assert request.headers.get("AppKey") == "test-app-key"
+        assert request.method == expected_method
+        if expected_method == "POST":
+            assert await request.json() == {"comment": "ok"}
+        return _json(200, {"ok": True})
+
+    client = await serve(
+        {
+            ("POST", CASES): web.Response(
+                status=status, headers={"Location": "/destination"}
+            ),
+            ("*", "/destination"): destination,
+        }
+    )
+
+    assert await client.post(CASES, req={"comment": "ok"}) == {"ok": True}
 
 
 @pytest.mark.asyncio
