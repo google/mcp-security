@@ -67,6 +67,20 @@ def _transport_error_message(method: str, path: str, error: Exception) -> str:
     return message
 
 
+def _origin(url: URL) -> tuple[str, str | None, int | None]:
+    """Returns (scheme, host, port) with the default port filled in, so
+    https://host:443 and https://host count as the same origin."""
+    return (url.scheme.lower(), (url.host or "").lower() or None, url.port)
+
+
+def _origin_text(url: URL) -> str:
+    """Scheme, host and port only: no user info, path or query string."""
+    scheme, host, port = _origin(url)
+    if host and ":" in host:
+        host = f"[{host}]"
+    return f"{scheme}://{host}:{port}"
+
+
 class HttpClient:
     """HTTP client for making requests to the SecOps SOAR API."""
 
@@ -228,11 +242,19 @@ class HttpClient:
                                 f"SOAR API {method} {path} returned a redirect"
                                 " without Location"
                             )
-                        target = response.url.join(URL(location))
-                        if target.origin() != response.url.origin():
+                        try:
+                            target = response.url.join(URL(location))
+                        except ValueError as e:
+                            raise SoarApiError(
+                                f"SOAR API {method} {path} returned a redirect"
+                                " with an invalid Location"
+                            ) from e
+                        if _origin(target) != _origin(response.url):
                             raise SoarApiError(
                                 f"SOAR API {method} {path} refused a"
-                                " cross-origin redirect"
+                                " cross-origin redirect to"
+                                f" {_origin_text(target)}; if SOAR has moved"
+                                " there, update SOAR_URL to that address"
                             )
                         if redirects >= 10:
                             raise SoarApiError(
