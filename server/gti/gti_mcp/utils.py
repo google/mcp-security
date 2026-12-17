@@ -93,21 +93,35 @@ async def fetch_object_relationships(
     descriptors_only: bool = True,
     limit: int = 10):
   """Fetches the given relationships descriptors from the given object."""
-  rel_futures = {}
   # If true, returns descriptors instead of full objects.
   descriptors = '/relationship' if descriptors_only else ''
-  async with asyncio.TaskGroup() as tg:
-    for rel_name in relationships:
-      rel_futures[rel_name] = tg.create_task(
+  # Each relationship is fetched on its own, and an API error is reported in
+  # its place, like fetch_object does. Under a TaskGroup one failed request
+  # cancelled the others and surfaced only as "unhandled errors in a
+  # TaskGroup", which hid the VirusTotal error code and message.
+  results = await asyncio.gather(
+      *(
           consume_vt_iterator(
               vt_client,
               f"/{resource_collection_type}/{resource_id}"
-              f"{descriptors}/{rel_name}", params=params, limit=limit))
+              f"{descriptors}/{rel_name}", params=params, limit=limit)
+          for rel_name in relationships
+      ),
+      return_exceptions=True,
+  )
 
   data = {}
-  for name, items in rel_futures.items():
+  for name, items in zip(relationships, results):
+    if isinstance(items, vt.error.APIError):
+      logging.warning(
+          f"VirusTotal API Error fetching {name} of {resource_collection_type}"
+          f" {resource_id}: {items.code} - {items.message}")
+      data[name] = {"error": f"VirusTotal API Error: {items.code} - {items.message}"}
+      continue
+    if isinstance(items, BaseException):
+      raise items
     data[name] = []
-    for obj in items.result():
+    for obj in items:
       obj_dict = obj.to_dict()
       if 'aggregations' in obj_dict['attributes']:
         del obj_dict['attributes']['aggregations']
