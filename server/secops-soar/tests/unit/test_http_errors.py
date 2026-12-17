@@ -25,9 +25,10 @@ import pytest_asyncio
 from aiohttp import web
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.memory import create_connected_server_and_client_session
+from yarl import URL
 
 from secops_soar_mcp import bindings, case_management
-from secops_soar_mcp.http_client import HttpClient, SoarApiError
+from secops_soar_mcp.http_client import HttpClient, SoarApiError, _origin
 from secops_soar_mcp.marketplace import carbonblackdefense
 
 CASES = "/api/1p/external/v1/cases"
@@ -78,6 +79,135 @@ async def serve() -> AsyncIterator:
 
 def _json(status: int, body: dict) -> web.Response:
     return web.json_response(body, status=status)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [302, 307])
+@pytest.mark.parametrize("change", ["port", "host"])
+async def test_cross_origin_redirect_does_not_send_app_key(
+    serve, monkeypatch, status, change
+):
+    # Everything stays on 127.0.0.1, so no loopback alias is needed (macOS).
+    # "port": a second server on another port. "host": the same server and
+    # port, reached as localhost instead of 127.0.0.1.
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    received = []
+
+    async def destination(request: web.Request) -> web.Response:
+        received.append(request.headers.get("AppKey"))
+        return _json(200, {"ok": True})
+
+    other = await serve({("GET", "/destination"): destination})
+    locations = {}
+
+    async def redirect(_request: web.Request) -> web.Response:
+        return web.Response(status=status, headers={"Location": locations[change]})
+
+    client = await serve(
+        {("GET", CASES): redirect, ("GET", "/destination"): destination}
+    )
+    client_port = URL(client.base_url).port
+    locations["port"] = other.base_url + "/destination"
+    locations["host"] = f"http://localhost:{client_port}/destination"
+
+    with pytest.raises(SoarApiError, match="cross-origin redirect to http://"):
+        await client.get(CASES)
+
+    assert received == []
+
+
+@pytest.mark.parametrize(
+    "a, b, same",
+    [
+        ("https://soar.example.com:443/api/x", "https://soar.example.com/api/y", True),
+        ("http://soar.example.com:80/x", "http://soar.example.com/y", True),
+        ("https://SOAR.example.com/x", "https://soar.example.com/y", True),
+        ("http://soar.example.com/x", "https://soar.example.com/x", False),
+        ("https://soar.example.com/x", "https://soar.example.com:8443/x", False),
+        ("https://soar.example.com/x", "https://evil.example.com/x", False),
+    ],
+)
+def test_origin_treats_explicit_default_port_as_same(a, b, same):
+    assert (_origin(URL(a)) == _origin(URL(b))) is same
+
+
+@pytest.mark.asyncio
+async def test_malformed_location_raises_soar_api_error(serve):
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=302, headers={"Location": "http://[::1"}
+            )
+        }
+    )
+
+    with pytest.raises(SoarApiError, match=f"GET {CASES} .*invalid Location"):
+        await client.get(CASES)
+
+
+@pytest.mark.asyncio
+async def test_https_upgrade_redirect_names_target_origin_only(serve):
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=301,
+                headers={
+                    "Location": "https://user:pw@127.0.0.1/secret/path?token=abc"
+                },
+            )
+        }
+    )
+
+    with pytest.raises(SoarApiError) as excinfo:
+        await client.get(CASES)
+
+    message = str(excinfo.value)
+    assert "https://127.0.0.1:443" in message
+    assert "SOAR_URL" in message
+    for leaked in ("user", "pw", "secret", "token", "abc"):
+        assert leaked not in message
+
+
+@pytest.mark.asyncio
+async def test_same_host_redirect_keeps_app_key(serve):
+    async def destination(request: web.Request) -> web.Response:
+        assert request.headers.get("AppKey") == "test-app-key"
+        return _json(200, {"ok": True})
+
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=302, headers={"Location": "/destination"}
+            ),
+            ("GET", "/destination"): destination,
+        }
+    )
+
+    assert await client.get(CASES) == {"ok": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status, expected_method", [(302, "GET"), (307, "POST")])
+async def test_same_host_post_redirect_keeps_aiohttp_method_rules(
+    serve, status, expected_method
+):
+    async def destination(request: web.Request) -> web.Response:
+        assert request.headers.get("AppKey") == "test-app-key"
+        assert request.method == expected_method
+        if expected_method == "POST":
+            assert await request.json() == {"comment": "ok"}
+        return _json(200, {"ok": True})
+
+    client = await serve(
+        {
+            ("POST", CASES): web.Response(
+                status=status, headers={"Location": "/destination"}
+            ),
+            ("*", "/destination"): destination,
+        }
+    )
+
+    assert await client.post(CASES, req={"comment": "ok"}) == {"ok": True}
 
 
 @pytest.mark.asyncio
