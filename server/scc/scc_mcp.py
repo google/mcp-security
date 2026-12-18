@@ -72,10 +72,13 @@ def _build_parent(
     project_id: str | None = None,
     organization_id: str | None = None,
     location: str = "global",
+    folder_id: str | None = None,
 ) -> str:
     """Build the canonical SCC v2 parent resource path."""
     if organization_id:
         return f"organizations/{organization_id}/sources/-/locations/{location}"
+    elif folder_id:
+        return f"folders/{folder_id}/sources/-/locations/{location}"
     elif project_id:
         return f"projects/{project_id}/sources/-/locations/{location}"
     raise ValueError("Either project_id or organization_id must be provided.")
@@ -871,6 +874,167 @@ async def set_finding_mute(
         return {"error": "Invalid mute value", "details": f"'{mute}' is not a valid Mute enum value. Use MUTED or UNMUTED."}
     except Exception as e:
         logger.error(f"Unexpected error setting mute on {finding_id}: {e}", exc_info=True)
+        return {"error": "An unexpected error occurred", "details": str(e)}
+
+
+@mcp.tool(annotations={"readOnlyHint": True})
+async def group_findings(
+    project_id: str | None = None,
+    organization_id: str | None = None,
+    folder_id: str | None = None,
+    *,
+    group_by: str,
+    finding_class: str | None = None,
+    severity: str | None = None,
+    state: str | None = "ACTIVE",
+    category: str | None = None,
+    resource_name: str | None = None,
+    resource_type: str | None = None,
+    mute: str | None = None,
+    custom_filter: str | None = None,
+    max_groups: int = 50,
+    location: str = "global",
+) -> Dict[str, Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
+    """Name: group_findings
+
+    Description: Groups and counts Security Command Center findings by one or more fields
+                 (such as category, severity, finding_class, or resource.type) for a project,
+                 folder, or organization. Returns the top groups sorted by count.
+    Parameters:
+    project_id (optional): The Google Cloud project ID (e.g., 'my-gcp-project'). Provide exactly one of project_id, folder_id, or organization_id.
+    organization_id (optional): The Google Cloud organization ID (e.g., '123456789'). Provide exactly one of project_id, folder_id, or organization_id.
+    folder_id (optional): The Google Cloud folder ID (e.g., '456789012'). Provide exactly one of project_id, folder_id, or organization_id.
+    group_by (required): Comma-separated SCC v2 grouping fields (e.g., 'category', 'severity',
+        'finding_class', 'state', 'mute', 'resource_name', 'parent', 'resource.type',
+        'resource.project_display_name', 'finding_class,severity', 'category,severity').
+    finding_class (optional): Filter by finding class (e.g., 'THREAT OR MISCONFIGURATION').
+    severity (optional): Filter by severity (e.g., 'HIGH OR CRITICAL').
+    state (optional): Filter by state. Valid values: ACTIVE, INACTIVE. Defaults to 'ACTIVE'.
+        Set to None or empty string to group across all states.
+    category (optional): Filter by finding category (e.g., 'PUBLIC_BUCKET_ACL').
+    resource_name (optional): Filter by the full resource name associated with the finding.
+    resource_type (optional): Filter by resource type (e.g., 'google.compute.Instance').
+    mute (optional): Filter by mute status. Valid values: MUTED, UNMUTED, UNDEFINED.
+    custom_filter (optional): Raw SCC filter string appended with AND.
+    max_groups (optional): Maximum number of groups to return, sorted descending by count. Defaults to 50 (maximum 1000).
+    location (optional): The Google Cloud location for SCC v2 (e.g., 'global', 'us-central1'). Defaults to 'global'.
+    """
+    if not scc_client:
+        return {"error": "Security Center Client not initialized."}
+
+    project_id = project_id.strip() or None if project_id is not None else None
+    folder_id = folder_id.strip() or None if folder_id is not None else None
+    organization_id = organization_id.strip() or None if organization_id is not None else None
+    location = location.strip()
+    if not location:
+        return {"error": "location must be non-empty."}
+
+    scope_count = sum(bool(s) for s in (project_id, folder_id, organization_id))
+    if scope_count == 0:
+        return {"error": "One of project_id, folder_id, or organization_id must be provided."}
+    if scope_count > 1:
+        return {"error": "Provide only one of project_id, folder_id, or organization_id."}
+
+    group_by_clean = group_by.strip()
+    if not group_by_clean:
+        return {"error": "group_by is required and must be non-empty."}
+
+    effective_max_groups = max(1, min(max_groups, 1000))
+
+    if organization_id:
+        target_label = f"organization '{organization_id}'"
+    elif folder_id:
+        target_label = f"folder '{folder_id}'"
+    else:
+        target_label = f"project '{project_id}'"
+
+    try:
+        parent = _build_parent(
+            project_id=project_id,
+            organization_id=organization_id,
+            location=location,
+            folder_id=folder_id,
+        )
+    except ValueError as e:
+        return {"error": str(e)}
+
+    filter_parts = []
+    if state and state.strip():
+        filter_parts.append(f'state="{state.strip()}"')
+    if finding_class:
+        clause = _build_or_filter("findingClass", finding_class)
+        if clause:
+            filter_parts.append(clause)
+    if severity:
+        clause = _build_or_filter("severity", severity)
+        if clause:
+            filter_parts.append(clause)
+    if category and category.strip():
+        filter_parts.append(f'category="{category.strip()}"')
+    if resource_name and resource_name.strip():
+        filter_parts.append(f'resourceName="{resource_name.strip()}"')
+    if resource_type and resource_type.strip():
+        filter_parts.append(f'resource.type="{resource_type.strip()}"')
+    if mute and mute.strip():
+        filter_parts.append(f'mute="{mute.strip().upper()}"')
+    if custom_filter and custom_filter.strip():
+        filter_parts.append(custom_filter.strip())
+
+    filter_str = " AND ".join(filter_parts) if filter_parts else ""
+    logger.info(f"Grouping findings for {target_label} by '{group_by_clean}', filter: {filter_str}")
+
+    try:
+        request = securitycenter_v2.GroupFindingsRequest(
+            parent=parent,
+            group_by=group_by_clean,
+            filter=filter_str,
+            page_size=1000,
+        )
+        response = scc_client.group_findings(request=request)
+        pages = getattr(response, "pages", None)
+        page = next(iter(pages), None) if pages is not None else response
+
+        all_groups = []
+        for item in getattr(page, "group_by_results", None) or []:
+            item_dict = proto_message_to_dict(item)
+            if "error" in item_dict:
+                return {"error": item_dict["error"], "details": item_dict.get("details")}
+            count = int(item.count)
+            all_groups.append({
+                "properties": item_dict.get("properties", {}),
+                "count": count,
+            })
+
+        all_groups.sort(key=lambda g: g["count"], reverse=True)
+        groups = all_groups[:effective_max_groups]
+        has_more_pages = bool(getattr(page, "next_page_token", None))
+        more_groups_may_exist = has_more_pages or len(all_groups) > len(groups)
+        raw_total_size = getattr(page, "total_size", None)
+        total_groups = int(raw_total_size) if raw_total_size is not None else len(all_groups)
+        total_findings = sum(g["count"] for g in all_groups)
+
+        return {
+            "parent": parent,
+            "group_by": group_by_clean,
+            "groups": groups,
+            "count": len(groups),
+            "total_groups": total_groups,
+            "total_findings": total_findings,
+            "filter_applied": filter_str if filter_str else "No filter (all findings)",
+            "more_groups_may_exist": more_groups_may_exist,
+        }
+
+    except google_exceptions.NotFound as e:
+        logger.error(f"Target not found for grouping on {parent}: {e}")
+        return {"error": "Not Found", "details": f"Could not find {target_label} or relevant resources. {str(e)}"}
+    except google_exceptions.PermissionDenied as e:
+        logger.error(f"Permission denied for grouping on {parent}: {e}")
+        return {"error": "Permission Denied", "details": str(e)}
+    except google_exceptions.InvalidArgument as e:
+        logger.error(f"Invalid argument (check group_by or filter syntax?) for grouping on {parent}: {e}")
+        return {"error": "Invalid Argument", "details": str(e)}
+    except Exception as e:
+        logger.error(f"An unexpected error occurred grouping findings: {e}", exc_info=True)
         return {"error": "An unexpected error occurred", "details": str(e)}
 
 

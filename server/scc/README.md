@@ -22,6 +22,25 @@ This is an MCP (Model Context Protocol) server for interacting with Google Cloud
         - `location` (optional): Google Cloud location for SCC v2. Defaults to `global`.
         - `order_by` (optional): Ordering of results. Defaults to `event_time desc`.
 
+- **`group_findings(project_id=None, organization_id=None, folder_id=None, *, group_by, ...)`**
+    - **Description**: Groups and counts Security Command Center findings by one or more fields (such as `category`, `severity`, `finding_class`, or `resource.type`) for a project, folder, or organization. Returns the top groups sorted by count.
+    - **Parameters**:
+        - `project_id` (optional): Google Cloud project ID (e.g., `'my-gcp-project'`). Provide one of `project_id`, `folder_id`, or `organization_id`.
+        - `organization_id` (optional): Google Cloud organization ID (e.g., `'123456789'`).
+        - `folder_id` (optional): Google Cloud folder ID (e.g., `'987654321'`).
+        - `group_by` (required, keyword-only): Comma-separated SCC finding fields to group by (e.g., `category`, `severity`, `finding_class`, `resource.type`, `resource.project_display_name`, `category,severity`).
+        - `finding_class` (optional): Filter by finding class. Supports OR or comma-separated values (e.g., `'THREAT OR MISCONFIGURATION'`).
+        - `severity` (optional): Filter by severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`). Supports OR or comma-separated values (e.g., `'HIGH OR CRITICAL'`).
+        - `state` (optional): Filter by state (`ACTIVE`, `INACTIVE`). Defaults to `ACTIVE`. Set to `None` or empty string for all states.
+        - `category` (optional): Filter by finding category (e.g., `PUBLIC_BUCKET_ACL`).
+        - `resource_name` (optional): Filter by full resource name.
+        - `resource_type` (optional): Filter by resource type (e.g., `google.compute.Instance`).
+        - `mute` (optional): Filter by mute status (`MUTED`, `UNMUTED`, `UNDEFINED`).
+        - `custom_filter` (optional): Raw SCC filter string appended with `AND`.
+        - `max_groups` (optional): Maximum number of groups to return. Defaults to `50` (maximum `1000`).
+        - `location` (optional): Google Cloud location for SCC v2. Defaults to `global`.
+    - **Output**: Returns `groups` (sorted descending by `count`), `count`, `total_groups`, `total_findings`, `filter_applied`, and `more_groups_may_exist`.
+
 - **`get_finding_details(project_id, finding_id, location="global", include_resource_details=True)`**
     - **Description**: Gets the full details of a specific finding by its ID, including description, remediation steps, severity, attack exposure, compliance information, MITRE ATT&CK data, vulnerability details, and optionally the affected resource details from Cloud Asset Inventory (CAI). Works for any finding class.
     - **Parameters**:
