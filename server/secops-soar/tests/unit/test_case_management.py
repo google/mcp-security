@@ -33,6 +33,8 @@ class _FakeMCP:
 
     def tool(
         self,
+        *_args: Any,
+        **_kwargs: Any,
     ) -> Callable[
         [Callable[..., Awaitable[Any]]], Callable[..., Awaitable[Any]]
     ]:

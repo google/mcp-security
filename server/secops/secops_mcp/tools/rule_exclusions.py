@@ -24,7 +24,12 @@ from secops_mcp.utils import _normalize_and_validate_resource_id
 logger = logging.getLogger("secops-mcp")
 
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+    }
+)
 async def create_rule_exclusion(
     display_name: str,
     refinement_type: str,
@@ -128,7 +133,7 @@ async def create_rule_exclusion(
         }
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_rule_exclusion(
     exclusion_id: str,
     project_id: str | None = None,
@@ -221,7 +226,7 @@ async def get_rule_exclusion(
         return {"error": error_msg}
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def list_rule_exclusions(
     page_size: int | None = None,
     page_token: str | None = None,
@@ -320,7 +325,12 @@ async def list_rule_exclusions(
         return {"error": error_msg}
 
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+    }
+)
 async def patch_rule_exclusion(
     exclusion_id: str,
     display_name: str | None = None,
@@ -427,7 +437,12 @@ async def patch_rule_exclusion(
         }
 
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+    }
+)
 async def update_rule_exclusion_deployment(
     exclusion_id: str,
     enabled: bool,
@@ -550,7 +565,7 @@ async def update_rule_exclusion_deployment(
         }
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def compute_rule_exclusion_activity(
     exclusion_id: str,
     start_time: datetime,

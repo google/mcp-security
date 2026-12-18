@@ -22,7 +22,14 @@ from secops_mcp.utils import parse_time_range
 logger = logging.getLogger("secops-mcp")
 
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    }
+)
 async def get_stats(
     query: str,
     hours_back: int = 24,
