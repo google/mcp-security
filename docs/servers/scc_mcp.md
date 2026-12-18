@@ -69,6 +69,33 @@ This server relies primarily on Google Cloud Authentication, which is typically 
         - Resource metadata from Cloud Asset Inventory
         - Links to relevant documentation
 
+- **`group_findings(project_id=None, organization_id=None, folder_id=None, *, group_by, ...)`**
+    - **Description:** Groups and counts Security Command Center findings by one or more fields (such as `category`, `severity`, `finding_class`, or `resource.type`) for a project, folder, or organization. Returns the top groups sorted by count.
+    - **Parameters:**
+        - `project_id` (optional): Google Cloud project ID (e.g., `'my-gcp-project'`). Provide one of `project_id`, `folder_id`, or `organization_id`.
+        - `organization_id` (optional): Google Cloud organization ID (e.g., `'123456789'`).
+        - `folder_id` (optional): Google Cloud folder ID (e.g., `'987654321'`).
+        - `group_by` (required, keyword-only): Comma-separated SCC finding fields to group by (e.g., `category`, `severity`, `finding_class`, `resource.type`, `resource.project_display_name`, `category,severity`).
+        - `finding_class` (optional): Filter by finding class. Supports `OR` or comma-separated values (e.g., `'THREAT OR MISCONFIGURATION'`).
+        - `severity` (optional): Filter by severity (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`). Supports `OR` or comma-separated values (e.g., `'HIGH OR CRITICAL'`).
+        - `state` (optional): Filter by state (`ACTIVE`, `INACTIVE`). Defaults to `ACTIVE`. Set to `None` or empty string for all states.
+        - `category` (optional): Filter by finding category (e.g., `PUBLIC_BUCKET_ACL`).
+        - `resource_name` (optional): Filter by full resource name.
+        - `resource_type` (optional): Filter by resource type (e.g., `google.compute.Instance`).
+        - `mute` (optional): Filter by mute status (`MUTED`, `UNMUTED`, `UNDEFINED`).
+        - `custom_filter` (optional): Raw SCC filter string appended with `AND`.
+        - `max_groups` (optional): Maximum number of groups to return. Defaults to `50` (maximum `1000`).
+        - `location` (optional): Google Cloud location for SCC v2. Defaults to `global`.
+    - **Returns:** A summary containing:
+        - `parent`: SCC v2 parent path queried
+        - `group_by`: Grouping expression used
+        - `groups`: Top groups (`{"properties": {...}, "count": <int>}`), sorted by count descending
+        - `count`: Number of groups returned
+        - `total_groups`: Total matching groups reported by SCC
+        - `total_findings`: Total findings across the fetched groups
+        - `filter_applied`: Effective SCC filter applied
+        - `more_groups_may_exist`: Whether more groups exist beyond the returned results
+
 ## Usage Examples
 
 ### Example 1: Identifying Critical Vulnerabilities
@@ -139,6 +166,36 @@ Here's how to fix this vulnerability:
    - Resource attributes
 
 3. Enable bucket-level access logs to monitor access patterns
+```
+
+### Example 3: Grouping Findings by Category and Severity
+
+To get a count of active findings grouped by category and severity across an organization:
+
+```
+1. Call group_findings with a scope (organization_id, folder_id, or project_id) and a group_by expression
+2. Review the returned groups sorted by count, along with total_groups and total_findings
+3. Narrow the filters or raise max_groups (up to 1000) if more_groups_may_exist is True
+```
+
+Sample interaction:
+```
+User: Count all HIGH and CRITICAL active findings by category and severity in organization 123456789.
+
+AI: I'll group those findings in organization 123456789 by category and severity.
+
+[AI uses the tool: group_findings(
+  organization_id="123456789",
+  group_by="category,severity",
+  severity="HIGH OR CRITICAL"
+)]
+
+Here is the finding breakdown for organization 123456789 (428 findings across 4 groups):
+
+1. PUBLIC_BUCKET_ACL (CRITICAL): 194
+2. OPEN_FIREWALL (HIGH): 132
+3. ADMIN_SERVICE_ACCOUNT (HIGH): 71
+4. OS_VULNERABILITY (CRITICAL): 31
 ```
 
 ## Additional Resources
