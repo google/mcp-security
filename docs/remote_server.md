@@ -91,11 +91,10 @@ All administrative and access activities are recorded in Cloud Audit Logs.
 
 The remote server can be used with any MCP-compatible client. Since JSON configuration for MCP is not yet fully standardized across all clients, here are examples for common tools.
 
-### Automated Setup
+### Pre-Configured Extensions and Plugins
 
-For **Gemini CLI** and **Antigravity**, you can use the automated setup skills provided in the [Google SecOps Extension](./google_secops_extension.md):
-*   **Gemini CLI**: Use the `secops-setup-gemini-cli` skill.
-*   **Antigravity**: Use the `secops-setup-antigravity` skill.
+*   **Antigravity**: Install [GoogleCloudPlatform/google-secops-plugin](https://github.com/GoogleCloudPlatform/google-secops-plugin), which configures the managed remote Google SecOps MCP server natively with `authProviderType: "google_credentials"` and interactive `PROJECT_ID` and `REGION` variables.
+*   **Gemini CLI**: Install [gemini-cli-extensions/google-secops](https://github.com/gemini-cli-extensions/google-secops) or the example extension in this repository ([Google SecOps Extension](./google_secops_extension.md)), which configures `remote-mcp-secops` declaratively in `gemini-extension.json`.
 
 ### Gemini CLI
 

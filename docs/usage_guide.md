@@ -57,6 +57,22 @@ No additional installation is needed as `uv` will handle dependencies when runni
 2. Update your `cline_mcp_settings.json` with the appropriate configuration. See [sample on GitHub](https://github.com/google/mcp-security/blob/main/cline_mcp_settings.json.example)
 3. Restart VS Code
 
+#### For Gemini CLI:
+
+1. Open or create `~/.gemini/settings.json` (`%USERPROFILE%\.gemini\settings.json` on Windows)
+2. Add the local stdio server entries under `mcpServers` (see configuration reference below)
+3. Restart Gemini CLI or run `/mcp` to verify the servers are active
+
+For managed Remote MCP (OneMCP) instead of local stdio servers, install [gemini-cli-extensions/google-secops](https://github.com/gemini-cli-extensions/google-secops).
+
+#### For Antigravity:
+
+1. Open or create `~/.gemini/config/mcp_config.json` (`%USERPROFILE%\.gemini\config\mcp_config.json` on Windows) for global servers, or `<project-root>/.agents/mcp_config.json` for a single workspace
+2. Add the local stdio server entries under `mcpServers` (see configuration reference below)
+3. Reload MCP servers or restart Antigravity to verify the tools are active
+
+For managed Remote MCP (OneMCP) instead of local stdio servers, install [GoogleCloudPlatform/google-secops-plugin](https://github.com/GoogleCloudPlatform/google-secops-plugin).
+
 ### Step 3: Using the Tools
 
 Once configured, you can interact with the MCP servers by asking Claude to perform specific security tasks:
