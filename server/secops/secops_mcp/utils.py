@@ -15,6 +15,7 @@ _PROJECT_ID_RE = re.compile(r"[a-z0-9][a-z0-9.:-]{0,61}[a-z0-9]", re.ASCII)
 _INSTANCE_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,127}", re.ASCII)
 
 _RESOURCE_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}", re.ASCII)
+_COLLECTION_SEGMENT_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*", re.ASCII)
 _LOG_TYPE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,254}", re.ASCII)
 _RULE_ID_RE = re.compile(
     r"[A-Za-z0-9][A-Za-z0-9_-]{0,254}(?:@v_[0-9]+_[0-9]+)?", re.ASCII
@@ -122,6 +123,100 @@ def _normalize_and_validate_resource_id(
         value, collection=collection, field_name=field_name
     )
     return _validate_resource_id(candidate, field_name)
+
+
+def _extract_and_validate_path_segment(
+    value: Any,
+    *,
+    collection: str | None = None,
+    field_name: str = "resource_id",
+    allow_wildcard: bool = False,
+    instance_id: str | None = None,
+) -> str:
+    """Extract and validate a single path-segment resource identifier.
+
+    Accepts a bare single-segment ID (or ``"-"`` when ``allow_wildcard`` is
+    True), a short ``<collection>/<id>`` pair, or a canonical Chronicle
+    resource name containing ``<collection>/<id>`` (including nested
+    sub-resources) while rejecting path separators, parent traversal, query,
+    fragment, percent-encoding, and control characters.
+    """
+    if (
+        not isinstance(value, str)
+        or not value
+        or ".." in value
+        or "?" in value
+        or "#" in value
+        or "\\" in value
+        or "%" in value
+        or "//" in value
+        or any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch.isspace() for ch in value)
+    ):
+        raise ValueError(f"Invalid {field_name} format.")
+
+    if allow_wildcard and value == "-":
+        return "-"
+
+    if "/" not in value:
+        return _validate_resource_id(value, field_name)
+
+    if collection is None:
+        raise ValueError(f"Invalid {field_name} format.")
+
+    parts = value.split("/")
+    if any(not seg or seg in (".", "..") for seg in parts):
+        raise ValueError(f"Invalid {field_name} format.")
+
+    if len(parts) == 2 and parts[0] == collection:
+        leaf = parts[1]
+        if allow_wildcard and leaf == "-":
+            return "-"
+        return _validate_resource_id(leaf, field_name)
+
+    if (
+        len(parts) >= 8
+        and parts[0] == "projects"
+        and parts[2] == "locations"
+        and parts[4] == "instances"
+    ):
+        try:
+            _validate_project_id(parts[1])
+            _validate_region(parts[3])
+        except ValueError as exc:
+            raise ValueError(f"Invalid {field_name} format.") from exc
+        if not _INSTANCE_SEGMENT_RE.fullmatch(parts[5]):
+            raise ValueError(f"Invalid {field_name} format.")
+        if isinstance(instance_id, str) and instance_id:
+            prefix = f"projects/{parts[1]}/locations/{parts[3]}/instances/{parts[5]}"
+            if prefix != instance_id.strip("/"):
+                raise ValueError(
+                    f"Invalid {field_name}: does not match the active Chronicle instance."
+                )
+
+        tail = parts[6:]
+        if len(tail) % 2 != 0:
+            raise ValueError(f"Invalid {field_name} format.")
+
+        matched: str | None = None
+        for idx in range(0, len(tail), 2):
+            col_seg, id_seg = tail[idx], tail[idx + 1]
+            if not _COLLECTION_SEGMENT_RE.fullmatch(col_seg):
+                raise ValueError(f"Invalid {field_name} format.")
+            is_last = idx == len(tail) - 2
+            if id_seg == "-" and (not is_last or allow_wildcard):
+                pass
+            else:
+                _validate_resource_id(id_seg, field_name)
+            if col_seg == collection:
+                matched = id_seg
+
+        if matched is None:
+            raise ValueError(f"Invalid {field_name} format.")
+        if allow_wildcard and matched == "-":
+            return "-"
+        return _validate_resource_id(matched, field_name)
+
+    raise ValueError(f"Invalid {field_name} format.")
 
 
 def _validate_log_type(value: Any, *, allow_wildcard: bool = False) -> str:
