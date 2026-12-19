@@ -469,3 +469,36 @@ async def test_get_stats_api_error_returns_error_dict(mock_get_client):
     assert result["columns"] == []
     assert result["rows"] == []
     assert result["total_rows"] == 0
+
+
+@pytest.mark.asyncio
+async def test_export_udm_search_csv_reports_every_error_category(mock_get_client):
+    """A failed export names each error category Chronicle set, not just the first."""
+    mock_get_client.fetch_udm_search_csv.return_value = {
+        "queryValidationErrors": ["bad field: principl.ip"],
+        "failureCsvFieldValidations": ["unknown column: targt.hostname"],
+    }
+
+    result = await export_udm_search_csv(
+        query="test", fields=["principl.ip"], project_id="test", customer_id="test"
+    )
+
+    assert "queryValidationErrors" in result
+    assert "bad field: principl.ip" in result
+    assert "failureCsvFieldValidations" in result, (
+        f"the second error category was dropped from the message: {result}"
+    )
+    assert "unknown column: targt.hostname" in result
+
+
+@pytest.mark.asyncio
+async def test_export_udm_search_csv_handles_empty_list_response(mock_get_client):
+    """An empty list response reads as no results, not as an index error."""
+    mock_get_client.fetch_udm_search_csv.return_value = []
+
+    result = await export_udm_search_csv(
+        query="test", fields=["test"], project_id="test", customer_id="test"
+    )
+
+    assert result == "No results found"
+    assert "index out of range" not in result
