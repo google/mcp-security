@@ -158,25 +158,36 @@ async def export_udm_search_csv(
                 return csv_results
 
         if isinstance(csv_results, list):
+            if not csv_results:
+                # An empty list carries no export and no error. Say that
+                # rather than let the index below raise and surface as
+                # "list index out of range".
+                logger.info("UDM CSV export returned an empty response")
+                return "No results found"
             csv_results = csv_results[0]
-            
-        if (
-            csv_results.get("queryValidationErrors")
-            or csv_results.get("runtimeErrors")
-            or csv_results.get("failureCsvFieldValidations")
-        ):
 
-            export_errors = (
-                csv_results.get("queryValidationErrors")
-                or csv_results.get("runtimeErrors")
-                or csv_results.get("failureCsvFieldValidations")
+        # Chronicle reports these three independently and a failed export can
+        # carry more than one. Reporting only the first means fixing it and
+        # running straight into the next, so name every category that is set.
+        export_errors = {
+            name: csv_results.get(name)
+            for name in (
+                "queryValidationErrors",
+                "runtimeErrors",
+                "failureCsvFieldValidations",
             )
+            if csv_results.get(name)
+        }
 
+        if export_errors:
             logger.error(
                 f"Error exporting UDM search to CSV: {export_errors}",
                 exc_info=True,
             )
-            return f"Error exporting UDM search results: {export_errors}"
+            details = "; ".join(
+                f"{name}: {value}" for name, value in export_errors.items()
+            )
+            return f"Error exporting UDM search results: {details}"
 
         row_count = 0
         if (
