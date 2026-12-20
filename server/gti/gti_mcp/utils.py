@@ -117,21 +117,44 @@ async def fetch_object_relationships(
 
 
 def sanitize_response(data: typing.Any) -> typing.Any:
-  """Removes empty dictionaries and lists recursively from a response."""
+  """Removes empty dictionaries, lists and strings recursively from a response.
+
+  A container that is left empty keeps its own type, so a tool returning a
+  list of relationship descriptors still returns a list when every descriptor
+  is dropped, rather than None.
+  """
+  sanitized = _sanitize(data)
+  if sanitized is not None:
+    return sanitized
+  if isinstance(data, dict):
+    return {}
+  if isinstance(data, list):
+    return []
+  return None
+
+
+def _sanitize(data: typing.Any) -> typing.Any:
+  """Returns data without its empty members, or None when none are left.
+
+  Reporting an emptied container as None is what lets the caller above drop
+  it from the dictionary or list that holds it, which is the whole point of
+  sanitizing: a GTI object carries many branches the API fills in as {} or
+  [], and every one of them costs the model context to read.
+  """
   if isinstance(data, dict):
     sanitized_dict = {}
     for key, value in data.items():
-      sanitized_value = sanitize_response(value)
+      sanitized_value = _sanitize(value)
       if sanitized_value is not None:
         sanitized_dict[key] = sanitized_value
-    return sanitized_dict
+    return sanitized_dict or None
   elif isinstance(data, list):
     sanitized_list = []
     for item in data:
-      sanitized_item = sanitize_response(item)
+      sanitized_item = _sanitize(item)
       if sanitized_item is not None:
         sanitized_list.append(sanitized_item)
-    return sanitized_list
+    return sanitized_list or None
   elif isinstance(data, str):
     return data if data else None
   else:
