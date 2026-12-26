@@ -14,11 +14,10 @@
 """Security Operations MCP tools for curated rules management."""
 
 import logging
-from datetime import datetime
 from typing import Any, Dict  # noqa: UP035 - Dict kept for FastMCP tool return annotations
 
 from secops_mcp.server import get_chronicle_client, server
-from secops_mcp.utils import _validate_resource_id
+from secops_mcp.utils import _validate_resource_id, parse_iso_datetime
 
 
 logger = logging.getLogger("secops-mcp")
@@ -320,18 +319,16 @@ async def search_curated_detections(
         )
 
         try:
-            start_dt = datetime.fromisoformat(
-                start_time.replace("Z", "+00:00")
-            )
-            end_dt = datetime.fromisoformat(end_time.replace("Z", "+00:00"))
+            start_dt = parse_iso_datetime(start_time)
+            end_dt = parse_iso_datetime(end_time)
         except ValueError as ve:
             logger.error(
-                f"Invalid time format for curated detections search: "
-                f"{str(ve)}",
+                "Invalid time format for curated detections search: %s",
+                ve,
                 exc_info=True,
             )
             return {
-                "error": f"Invalid time format: {str(ve)}",
+                "error": f"Invalid time format: {ve}",
                 "curatedDetections": [],
             }
 
