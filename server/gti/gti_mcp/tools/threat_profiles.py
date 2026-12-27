@@ -102,7 +102,7 @@ async def get_threat_profile(
 @server.tool()
 async def get_threat_profile_recommendations(
     profile_id: str, ctx: Context, limit: int = 10
-) -> list[dict[str, typing.Any]]:
+) -> list[dict[str, typing.Any]] | dict[str, str]:
   """Returns the list of objects associated to a given Threat Profile.
 
   Each of these objects has one of the following types:
@@ -136,7 +136,8 @@ async def get_threat_profile_recommendations(
 
     Returns:
       List of Threat (collection) objects identifiers associated to 
-      the Threat Profile. Use `get_collection_report` to retrieve the full objects.
+      the Threat Profile, or an error dictionary. Use `get_collection_report`
+      to retrieve the full objects.
   """
   async with vt_client(ctx) as client:
     res = await utils.fetch_object_relationships(
