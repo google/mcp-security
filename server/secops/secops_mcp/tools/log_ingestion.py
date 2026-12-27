@@ -26,7 +26,12 @@ from secops_mcp.utils import _validate_log_type, _validate_resource_id
 # Configure logging
 logger = logging.getLogger('secops-mcp')
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+    }
+)
 async def ingest_raw_log(
     log_type: str,
     log_message: str | list[str],
@@ -146,7 +151,12 @@ async def ingest_raw_log(
         logger.error(f'Error ingesting raw log: {str(e)}', exc_info=True)
         return f'Error ingesting raw log: {str(e)}'
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+    }
+)
 async def ingest_udm_events(
     udm_events: dict[str, Any] | list[dict[str, Any]],
     project_id: str | None = None,
@@ -295,7 +305,7 @@ async def ingest_udm_events(
         logger.error(f'Error ingesting UDM events: {str(e)}', exc_info=True)
         return f'Error ingesting UDM events: {str(e)}'
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_available_log_types(
     project_id: str | None = None,
     customer_id: str | None = None,

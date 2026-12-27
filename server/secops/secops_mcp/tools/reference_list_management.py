@@ -22,7 +22,12 @@ from secops_mcp.utils import _validate_resource_id
 # Configure logging
 logger = logging.getLogger('secops-mcp')
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+    }
+)
 async def create_reference_list(
     name: str,
     description: str,
@@ -155,7 +160,7 @@ async def create_reference_list(
         logger.error(f'Error creating reference list {name}: {str(e)}', exc_info=True)
         return f'Error creating reference list {name}: {str(e)}'
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_reference_list(
     name: str,
     project_id: str | None = None,
@@ -292,7 +297,12 @@ async def get_reference_list(
         logger.error(f'Error getting reference list {name}: {str(e)}', exc_info=True)
         return f'Error getting reference list {name}: {str(e)}'
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+    }
+)
 async def update_reference_list(
     name: str,
     project_id: str | None = None,

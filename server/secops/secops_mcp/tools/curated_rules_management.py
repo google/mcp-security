@@ -24,7 +24,7 @@ from secops_mcp.utils import _validate_resource_id
 logger = logging.getLogger("secops-mcp")
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def list_curated_rules(
     project_id: str | None = None,
     customer_id: str | None = None,
@@ -106,7 +106,7 @@ async def list_curated_rules(
         return {"error": str(e), "curatedRules": []}
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_curated_rule(
     rule_id: str,
     project_id: str | None = None,
@@ -177,7 +177,7 @@ async def get_curated_rule(
         }
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_curated_rule_by_name(
     display_name: str,
     project_id: str | None = None,
@@ -245,7 +245,7 @@ async def get_curated_rule_by_name(
         }
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def search_curated_detections(
     rule_id: str,
     start_time: str,
@@ -364,7 +364,7 @@ async def search_curated_detections(
         }
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def list_curated_rule_sets(
     project_id: str | None = None,
     customer_id: str | None = None,
@@ -452,7 +452,7 @@ async def list_curated_rule_sets(
         return {"error": str(e), "curatedRuleSets": []}
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_curated_rule_set(
     rule_set_id: str,
     project_id: str | None = None,
@@ -524,7 +524,7 @@ async def get_curated_rule_set(
         }
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def list_curated_rule_set_deployments(
     project_id: str | None = None,
     customer_id: str | None = None,
@@ -616,7 +616,12 @@ async def list_curated_rule_set_deployments(
         return {"error": str(e), "curatedRuleSetDeployments": []}
 
 
-@server.tool()
+@server.tool(
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+    }
+)
 async def update_curated_rule_set_deployment(
     category_id: str,
     rule_set_id: str,

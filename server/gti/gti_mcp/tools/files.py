@@ -25,6 +25,7 @@ import urllib.parse
 import vt
 from mcp.server.fastmcp import Context
 from mcp.server.fastmcp.exceptions import ToolError as _ToolError
+from mcp.types import ToolAnnotations as _ToolAnnotations
 
 from .. import utils
 from ..server import server, vt_client
@@ -395,7 +396,7 @@ FILE_KEY_RELATIONSHIPS = [
 ]
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_file_report(hash: str, ctx: Context) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Get a comprehensive file analysis report using its hash (MD5/SHA-1/SHA-256).
 
@@ -417,7 +418,7 @@ async def get_file_report(hash: str, ctx: Context) -> typing.Dict[str, typing.An
   return utils.sanitize_response(res)
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_entities_related_to_a_file(
     hash: str, relationship_name: str, descriptors_only: bool, ctx: Context, limit: int = 10,
 ) -> list[dict[str, typing.Any]] | dict[str, str]:
@@ -500,7 +501,7 @@ async def get_entities_related_to_a_file(
     return utils.sanitize_response(res.get(relationship_name, []))
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_file_behavior_report(
     file_behaviour_id: str, ctx: Context
 ) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
@@ -535,7 +536,7 @@ async def get_file_behavior_report(
   return utils.sanitize_response(res)
 
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def get_file_behavior_summary(hash: str, ctx: Context) -> typing.Dict[str, typing.Any]:  # noqa: UP006 - typing.Dict keeps FastMCP {"result": ...} outputSchema
   """Retrieve a summary of all the file behavior reports from all the sandboxes.
 
@@ -630,7 +631,7 @@ async def analyse_file(
     except Exception:
       pass
 
-@server.tool()
+@server.tool(annotations={"readOnlyHint": True})
 async def search_digital_threat_monitoring(
     query: str,
     ctx: Context,
@@ -827,7 +828,13 @@ def _register_upload_tools(target_server: typing.Any = server) -> bool:
 
   _remove_upload_tool(target_server)
   if allowed_dir is not None:
-    target_server.add_tool(analyse_file)
+    target_server.add_tool(
+        analyse_file,
+        annotations=_ToolAnnotations(
+            readOnlyHint=False,
+            destructiveHint=False,
+        ),
+    )
     _logger.info("Registered analyse_file tool confined to %s", allowed_dir)
     return True
 

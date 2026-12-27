@@ -967,8 +967,8 @@ def test_register_upload_tools_uses_public_fastmcp_methods(tmp_path):
     def __init__(self):
       self.registered = {}
 
-    def add_tool(self, fn):
-      self.registered[fn.__name__] = fn
+    def add_tool(self, fn, annotations=None):
+      self.registered[fn.__name__] = (fn, annotations)
 
     def remove_tool(self, name: str):
       if name not in self.registered:
