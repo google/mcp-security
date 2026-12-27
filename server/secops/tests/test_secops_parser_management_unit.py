@@ -38,7 +38,10 @@ except ImportError:
     mock_fastmcp_instance.tool.side_effect = tool_decorator
     sys.modules["mcp.server.fastmcp"].FastMCP.return_value = mock_fastmcp_instance
 
-from secops_mcp.tools.parser_management import list_parsers
+from secops_mcp.tools.parser_management import (
+    list_parsers,
+    run_parser_against_sample_logs,
+)
 
 
 @pytest.fixture
@@ -185,3 +188,37 @@ async def test_list_parsers_returns_error_string_on_exception(mock_get_client):
     assert "Error listing parsers" in result["error"]
     assert "boom" in result["error"]
     assert "OKTA" in result["error"]
+
+
+@pytest.mark.asyncio
+async def test_run_parser_reports_error_of_failed_log(mock_get_client):
+    """The API reports a log it cannot normalize in `error`, not in `errors`."""
+    mock_get_client.run_parser.return_value = {
+        "runParserResults": [
+            {
+                "log": "YmFkIGxvZw==",
+                "error": {"code": 3, "message": "filter grok (1) failed"},
+            },
+            {
+                "log": "Z29vZCBsb2c=",
+                "parsedEvents": {
+                    "events": [{"event": {"metadata": {"eventType": "GENERIC_EVENT"}}}]
+                },
+            },
+        ]
+    }
+
+    result = await run_parser_against_sample_logs(
+        log_type="OKTA",
+        parser_code="filter {}",
+        sample_logs=["bad log", "good log"],
+        project_id="test",
+        customer_id="test",
+        region="us",
+    )
+
+    failed, parsed = result.split("Log 2 Results:")
+    assert "No parsed events generated" in failed
+    assert "filter grok (1) failed" in failed
+    assert "Successfully parsed 1 UDM event(s)" in parsed
+    assert "error" not in parsed
