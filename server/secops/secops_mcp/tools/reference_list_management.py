@@ -15,7 +15,7 @@
 
 import logging
 
-from secops.chronicle import ReferenceListView
+from secops.chronicle import ReferenceListSyntaxType, ReferenceListView
 from secops_mcp.server import get_chronicle_client, server
 from secops_mcp.utils import _validate_resource_id
 
@@ -112,6 +112,11 @@ async def create_reference_list(
     """
     try:
         _validate_resource_id(name, 'name')
+        valid_syntax_types = list(ReferenceListSyntaxType.__members__)
+        if syntax_type not in valid_syntax_types:
+            raise ValueError(
+                f'syntax_type must be one of {valid_syntax_types}, got {syntax_type}'
+            )
         logger.info(f'Creating reference list: {name} with {len(entries)} entries')
 
         
@@ -123,7 +128,7 @@ async def create_reference_list(
             name=name,
             description=description,
             entries=entries,
-            syntax_type=syntax_type
+            syntax_type=ReferenceListSyntaxType[syntax_type]
         )
 
         # Extract list details from the response
