@@ -41,3 +41,59 @@ async def test_fetch_object_handles_api_error():
     assert f"VirusTotal API Error: {error_code} - {error_message}" in result["error"]
     assert "details" in result
     assert "The requested domain 'test.com' could not be found" in result["details"]
+
+
+@pytest.mark.parametrize(
+    "data,expected",
+    [
+        pytest.param(
+            {"attributes": {}, "id": "abc"},
+            {"id": "abc"},
+            id="empty_dict_member",
+        ),
+        pytest.param(
+            {"relationships": [], "id": "abc"},
+            {"id": "abc"},
+            id="empty_list_member",
+        ),
+        pytest.param(
+            {"attributes": {"tags": [], "names": {}}, "id": "abc"},
+            {"id": "abc"},
+            id="member_left_empty_by_sanitizing",
+        ),
+        pytest.param(
+            {"results": [{}, {"engine": "acme"}]},
+            {"results": [{"engine": "acme"}]},
+            id="empty_dict_in_a_list",
+        ),
+        pytest.param(
+            {"name": "", "id": "abc"},
+            {"id": "abc"},
+            id="empty_string_member",
+        ),
+        pytest.param(
+            {"reputation": 0, "malicious": False},
+            {"reputation": 0, "malicious": False},
+            id="falsey_values_are_kept",
+        ),
+    ],
+)
+def test_sanitize_response_removes_empty_members(data, expected):
+    """Empty dictionaries, lists and strings cost context and carry nothing."""
+    assert utils.sanitize_response(data) == expected
+
+
+@pytest.mark.parametrize(
+    "data,expected",
+    [
+        pytest.param({}, {}, id="dict"),
+        pytest.param([], [], id="list"),
+        pytest.param({"attributes": {}}, {}, id="dict_emptied_by_sanitizing"),
+        pytest.param([{}, []], [], id="list_emptied_by_sanitizing"),
+    ],
+)
+def test_sanitize_response_keeps_the_container_type(data, expected):
+    """A tool returning a list has to keep returning a list, not None."""
+    result = utils.sanitize_response(data)
+    assert result == expected
+    assert type(result) is type(expected)
