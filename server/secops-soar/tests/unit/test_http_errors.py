@@ -25,9 +25,10 @@ import pytest_asyncio
 from aiohttp import web
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.memory import create_connected_server_and_client_session
+from yarl import URL
 
 from secops_soar_mcp import bindings, case_management
-from secops_soar_mcp.http_client import HttpClient, SoarApiError
+from secops_soar_mcp.http_client import HttpClient, SoarApiError, _origin
 from secops_soar_mcp.marketplace import carbonblackdefense
 
 CASES = "/api/1p/external/v1/cases"
@@ -58,14 +59,14 @@ async def serve() -> AsyncIterator:
     runners: list[web.AppRunner] = []
     clients: list[HttpClient] = []
 
-    async def start(routes) -> HttpClient:
+    async def start(routes, app_key: str | None = "test-app-key") -> HttpClient:
         runner = web.AppRunner(_app(routes))
         await runner.setup()
         site = web.TCPSite(runner, "127.0.0.1", 0)
         await site.start()
         runners.append(runner)
         port = site._server.sockets[0].getsockname()[1]
-        client = HttpClient(f"http://127.0.0.1:{port}", "test-app-key")
+        client = HttpClient(f"http://127.0.0.1:{port}", app_key)
         clients.append(client)
         return client
 
@@ -78,6 +79,512 @@ async def serve() -> AsyncIterator:
 
 def _json(status: int, body: dict) -> web.Response:
     return web.json_response(body, status=status)
+
+
+class _StubHeaders:
+    def __init__(self, items: list[tuple[str, str]]) -> None:
+        self._items = items
+
+    def getall(self, key: str, default=()):
+        key_lower = key.lower()
+        values = [value for name, value in self._items if name.lower() == key_lower]
+        return values or default
+
+
+class _StubRedirectContent:
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+
+    async def read(self) -> bytes:
+        return self._body
+
+
+class _StubRedirectResponse:
+    def __init__(
+        self,
+        status: int,
+        url: str | URL,
+        headers: list[tuple[str, str]] | None = None,
+        body: bytes = b'{"ok": true}',
+    ) -> None:
+        self.status = status
+        self.url = URL(url)
+        self.headers = _StubHeaders(headers or [])
+        self.content = _StubRedirectContent(body)
+        self.charset = "utf-8"
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_args):
+        return None
+
+    def raise_for_status(self) -> None:
+        return None
+
+
+class _StubRedirectSession:
+    def __init__(self, responses: list[_StubRedirectResponse]) -> None:
+        self._responses = list(responses)
+        self.urls: list[str | URL] = []
+
+    def get(self, url: str | URL, **_kwargs) -> _StubRedirectResponse:
+        self.urls.append(url)
+        return self._responses.pop(0)
+
+    async def close(self) -> None:
+        return None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["get", "post", "patch"])
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+@pytest.mark.parametrize("change", ["port", "host", "protocol_relative"])
+async def test_cross_origin_redirect_does_not_send_app_key(
+    serve, monkeypatch, method, status, change
+):
+    # Everything stays on 127.0.0.1, so no loopback alias is needed (macOS).
+    # "port": a second server on another port. "host" / "protocol_relative":
+    # the same server and port, reached as localhost instead of 127.0.0.1.
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    received = []
+
+    async def destination(request: web.Request) -> web.Response:
+        received.append(request.headers.get("AppKey"))
+        return _json(200, {"ok": True})
+
+    other = await serve({("*", "/destination"): destination})
+    locations = {}
+
+    async def redirect(_request: web.Request) -> web.Response:
+        return web.Response(status=status, headers={"Location": locations[change]})
+
+    client = await serve(
+        {(method.upper(), CASES): redirect, ("*", "/destination"): destination}
+    )
+    client_port = URL(client.base_url).port
+    locations["port"] = other.base_url + "/destination"
+    locations["host"] = f"http://localhost:{client_port}/destination"
+    locations["protocol_relative"] = f"//localhost:{client_port}/destination"
+
+    with pytest.raises(SoarApiError, match="cross-origin redirect to http://") as exc:
+        if method == "get":
+            await client.get(CASES)
+        else:
+            await getattr(client, method)(CASES, req={"comment": "ok"})
+
+    assert received == []
+    assert ("outcome is unknown" in str(exc.value)) is (method != "get")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("app_key", ["", None])
+async def test_unauthenticated_cross_origin_redirect_is_refused(
+    serve, monkeypatch, app_key
+):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    received = []
+
+    async def destination(request: web.Request) -> web.Response:
+        received.append(request.path)
+        return _json(200, {"ok": True})
+
+    other = await serve({("GET", "/destination"): destination})
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=302,
+                headers={"Location": other.base_url + "/destination"},
+            )
+        },
+        app_key=app_key,
+    )
+
+    with pytest.raises(SoarApiError, match="cross-origin redirect to http://"):
+        await client.get(CASES)
+
+    assert received == []
+
+
+@pytest.mark.parametrize(
+    "a, b, same",
+    [
+        ("https://soar.example.com:443/api/x", "https://soar.example.com/api/y", True),
+        ("http://soar.example.com:80/x", "http://soar.example.com/y", True),
+        ("https://SOAR.example.com/x", "https://soar.example.com/y", True),
+        ("http://soar.example.com/x", "https://soar.example.com/x", False),
+        ("https://soar.example.com/x", "https://soar.example.com:8443/x", False),
+        ("https://soar.example.com/x", "https://evil.example.com/x", False),
+    ],
+)
+def test_origin_treats_explicit_default_port_as_same(a, b, same):
+    assert (_origin(URL(a)) == _origin(URL(b))) is same
+
+
+@pytest.mark.asyncio
+async def test_malformed_location_raises_soar_api_error(serve):
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=302, headers={"Location": "http://[::1"}
+            )
+        }
+    )
+
+    with pytest.raises(SoarApiError, match=f"GET {CASES} .*invalid Location"):
+        await client.get(CASES)
+
+
+@pytest.mark.asyncio
+async def test_https_upgrade_redirect_names_target_origin_only(serve):
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=301,
+                headers={
+                    "Location": "https://user:pw@127.0.0.1/secret/path?token=abc"
+                },
+            )
+        }
+    )
+
+    with pytest.raises(SoarApiError) as excinfo:
+        await client.get(CASES)
+
+    message = str(excinfo.value)
+    assert "https://127.0.0.1:443" in message
+    assert "SOAR_URL" in message
+    for leaked in ("user", "pw", "secret", "token", "abc"):
+        assert leaked not in message
+
+
+@pytest.mark.asyncio
+async def test_same_host_redirect_keeps_app_key_and_drops_params(serve):
+    async def destination(request: web.Request) -> web.Response:
+        assert request.headers.get("AppKey") == "test-app-key"
+        assert request.query_string == ""
+        return _json(200, {"ok": True})
+
+    client = await serve(
+        {
+            ("GET", CASES): web.Response(
+                status=302, headers={"Location": "/destination"}
+            ),
+            ("GET", "/destination"): destination,
+        }
+    )
+
+    assert await client.get(CASES, params={"pageToken": "secret-token"}) == {"ok": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "method, status, expected_method, expect_body",
+    [
+        ("post", 301, "GET", False),
+        ("post", 302, "GET", False),
+        ("post", 303, "GET", False),
+        ("post", 307, "POST", True),
+        ("post", 308, "POST", True),
+        ("patch", 301, "PATCH", True),
+        ("patch", 302, "PATCH", True),
+        ("patch", 303, "GET", False),
+        ("patch", 307, "PATCH", True),
+        ("patch", 308, "PATCH", True),
+    ],
+)
+async def test_same_host_write_redirect_keeps_aiohttp_method_rules(
+    serve, method, status, expected_method, expect_body
+):
+    async def destination(request: web.Request) -> web.Response:
+        assert request.headers.get("AppKey") == "test-app-key"
+        assert request.method == expected_method
+        if expect_body:
+            assert await request.json() == {"comment": "ok"}
+        else:
+            assert await request.read() == b""
+        return _json(200, {"ok": True})
+
+    client = await serve(
+        {
+            (method.upper(), CASES): web.Response(
+                status=status, headers={"Location": "/destination"}
+            ),
+            ("*", "/destination"): destination,
+        }
+    )
+
+    assert await getattr(client, method)(CASES, req={"comment": "ok"}) == {"ok": True}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "base_url, location, expected_target",
+    [
+        (
+            "https://soar.example.com:443",
+            "https://soar.example.com/next",
+            "https://soar.example.com/next",
+        ),
+        (
+            "https://soar.example.com",
+            "https://soar.example.com:443/next",
+            "https://soar.example.com/next",
+        ),
+        (
+            "http://soar.example.com:80",
+            "http://soar.example.com/next",
+            "http://soar.example.com/next",
+        ),
+        (
+            "https://soar.example.com",
+            "HTTPS://SOAR.EXAMPLE.COM/next",
+            "https://soar.example.com/next",
+        ),
+        (
+            "https://[::1]:443",
+            "https://[0:0::1]/next",
+            "https://[::1]/next",
+        ),
+    ],
+)
+async def test_same_origin_redirect_normalizes_default_ports_and_hosts(
+    base_url, location, expected_target
+):
+    client = HttpClient(base_url, "test-app-key")
+    session = _StubRedirectSession(
+        [
+            _StubRedirectResponse(302, base_url + CASES, [("Location", location)]),
+            _StubRedirectResponse(200, expected_target),
+        ]
+    )
+    client._session = session
+    try:
+        assert await client.get(CASES) == {"ok": True}
+    finally:
+        await client.close()
+
+    assert len(session.urls) == 2
+    assert isinstance(session.urls[1], URL)
+    assert str(session.urls[1]) == expected_target
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "base_url, location, expected_origin",
+    [
+        (
+            "https://soar.example.com",
+            "http://soar.example.com/next",
+            "http://soar.example.com:80",
+        ),
+        (
+            "http://soar.example.com",
+            "https://soar.example.com/next",
+            "https://soar.example.com:443",
+        ),
+        (
+            "https://soar.example.com",
+            "https://soar.example.com@other.example/next",
+            "https://other.example:443",
+        ),
+        (
+            "https://soar.example.com",
+            "https://[::1]:8443/next",
+            "https://[::1]:8443",
+        ),
+    ],
+)
+async def test_cross_origin_redirect_formats_target_origin_only(
+    base_url, location, expected_origin
+):
+    client = HttpClient(base_url, "test-app-key")
+    session = _StubRedirectSession(
+        [_StubRedirectResponse(302, base_url + CASES, [("Location", location)])]
+    )
+    client._session = session
+    try:
+        with pytest.raises(SoarApiError) as exc_info:
+            await client.get(CASES)
+    finally:
+        await client.close()
+
+    message = str(exc_info.value)
+    assert f"cross-origin redirect to {expected_origin};" in message
+    assert "soar.example.com@" not in message
+    assert len(session.urls) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "location",
+    [
+        "http://user:pass@127.0.0.1:8080/destination",
+        "http://:pass@127.0.0.1:8080/destination",
+        "http://[::1",
+        "http://127.0.0.1:99999/destination",
+        "http://127.0.0.1:0/destination",
+        "https://soar.example.com:0/destination",
+        "http://127.0.0.1:8080/dest\x00",
+        "http://127.0.0.1:8080/dest\tmore",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "ftp://127.0.0.1:8080/destination",
+        "http://",
+        "http:/destination",
+        "http:destination",
+        "https://",
+        "https://soar.example.com\uff0f@other.example/destination",
+        "https://other.example\\@soar.example.com/destination",
+    ],
+)
+async def test_invalid_redirect_location_fails_closed_as_soar_api_error(location):
+    base_url = (
+        "https://soar.example.com"
+        if location.startswith("https://")
+        else "http://127.0.0.1:8080"
+    )
+    client = HttpClient(base_url, "test-app-key")
+    session = _StubRedirectSession(
+        [_StubRedirectResponse(302, base_url + CASES, [("Location", location)])]
+    )
+    client._session = session
+    try:
+        with pytest.raises(SoarApiError, match="invalid Location") as exc_info:
+            await client.get(CASES)
+    finally:
+        await client.close()
+
+    message = str(exc_info.value)
+    assert len(session.urls) == 1
+    assert location not in message
+    assert "soar.example.com" not in message
+    assert "other.example" not in message
+    assert "None" not in message
+
+
+@pytest.mark.asyncio
+async def test_same_origin_userinfo_redirect_does_not_inject_basic_auth(serve):
+    received = []
+
+    async def destination(request: web.Request) -> web.Response:
+        received.append(request.headers.get("Authorization"))
+        return _json(200, {"ok": True})
+
+    async def redirect(request: web.Request) -> web.Response:
+        return web.Response(
+            status=302,
+            headers={
+                "Location": (
+                    f"http://injected:secret@127.0.0.1:{request.url.port}/destination"
+                )
+            },
+        )
+
+    client = await serve(
+        {("GET", CASES): redirect, ("GET", "/destination"): destination}
+    )
+
+    with pytest.raises(SoarApiError, match="invalid Location"):
+        await client.get(CASES)
+
+    assert received == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "headers, match",
+    [
+        ([], "without Location"),
+        ([("Location", "   ")], "without Location"),
+        ([("Location", "/a"), ("Location", "/b")], "multiple Location"),
+    ],
+)
+async def test_missing_or_duplicate_location_fails_on_first_hop(serve, headers, match):
+    hits = 0
+
+    async def redirect(_request: web.Request) -> web.Response:
+        nonlocal hits
+        hits += 1
+        return web.Response(status=307, headers=headers)
+
+    client = await serve({("POST", CASES): redirect})
+
+    with pytest.raises(SoarApiError, match=match) as exc_info:
+        await client.post(CASES, req={"comment": "ok"})
+
+    assert hits == 1
+    assert "outcome is unknown" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_get_valid_scopes_wraps_malformed_redirect_location(serve, monkeypatch):
+    client = await serve(
+        {
+            ("GET", "/api/external/v1/settings/GetScopes"): web.Response(
+                status=302, headers={"Location": "http://[::1"}
+            )
+        }
+    )
+    monkeypatch.setattr(bindings, "http_client", client)
+
+    with pytest.raises(RuntimeError, match="invalid Location"):
+        await bindings._get_valid_scopes()
+
+
+@pytest.mark.asyncio
+async def test_redirect_limit_matches_aiohttp_and_marks_write_outcome(serve):
+    hits = 0
+
+    async def loop(_request: web.Request) -> web.Response:
+        nonlocal hits
+        hits += 1
+        return web.Response(status=307, headers={"Location": CASES})
+
+    client = await serve({("POST", CASES): loop})
+
+    with pytest.raises(SoarApiError, match="TooManyRedirects") as exc_info:
+        await client.post(CASES, req={"comment": "ok"})
+
+    assert hits == 10
+    assert "outcome is unknown" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_redirect_chain_shares_total_session_timeout(serve):
+    async def slow_hop(_request: web.Request) -> web.Response:
+        await asyncio.sleep(0.1)
+        return web.Response(status=302, headers={"Location": CASES})
+
+    client = await serve({("GET", CASES): slow_hop})
+    client._session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=0.25))
+
+    with pytest.raises(SoarApiError, match="TimeoutError"):
+        await client.get(CASES)
+
+
+@pytest.mark.asyncio
+async def test_write_connect_error_after_redirect_marks_outcome_unknown(
+    serve, monkeypatch
+):
+    client = await serve(
+        {
+            ("POST", CASES): web.Response(
+                status=302, headers={"Location": "/destination"}
+            )
+        }
+    )
+    conn_key = aiohttp.client_reqrep.ConnectionKey(
+        "127.0.0.1", 80, False, True, None, None, None
+    )
+
+    def failing_get(*_args, **_kwargs):
+        raise aiohttp.ClientConnectorError(conn_key, OSError("refused"))
+
+    monkeypatch.setattr(client._get_session(), "get", failing_get)
+
+    with pytest.raises(SoarApiError, match="outcome is unknown"):
+        await client.post(CASES, req={"comment": "ok"})
 
 
 @pytest.mark.asyncio
