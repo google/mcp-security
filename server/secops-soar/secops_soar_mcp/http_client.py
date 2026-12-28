@@ -13,6 +13,7 @@
 # limitations under the License.
 """HTTP client for making requests to the SecOps SOAR API."""
 
+import asyncio
 import json
 import ssl
 import urllib.parse
@@ -28,6 +29,13 @@ logger = get_logger(__name__)
 
 
 _MAX_ERROR_DETAIL = 500
+_MAX_REDIRECTS = 10
+_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
+_ALLOWED_REDIRECT_SCHEMES = frozenset({"http", "https"})
+_UNKNOWN_OUTCOME_NOTE = (
+    ". The request may have reached SOAR, so the outcome is unknown;"
+    " check SOAR before retrying."
+)
 
 
 class SoarApiError(Exception):
@@ -47,7 +55,13 @@ async def _error_detail(response: aiohttp.ClientResponse) -> str:
     return ": " + body
 
 
-def _transport_error_message(method: str, path: str, error: Exception) -> str:
+def _transport_error_message(
+    method: str,
+    path: str,
+    error: Exception,
+    *,
+    sent_prior_request: bool = False,
+) -> str:
     """Describes a transport failure without the URL, which aiohttp puts in
     some exception messages together with the query string."""
     reason = type(error).__name__
@@ -56,29 +70,97 @@ def _transport_error_message(method: str, path: str, error: Exception) -> str:
         reason += f" ({strerror})"
     message = f"SOAR API {method} {path} failed: {reason}"
     # A connection that was never made cannot have changed anything. Any other
-    # failure may come after SOAR received the request, so a write may have run.
-    if method != "GET" and not isinstance(
-        error, (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError)
-    ):
-        message += (
-            ". The request may have reached SOAR, so the outcome is unknown;"
-            " check SOAR before retrying."
+    # failure, or any failure after an earlier redirect hop, may come after
+    # SOAR received the request, so a write may have run.
+    if method != "GET" and (
+        sent_prior_request
+        or not isinstance(
+            error, (aiohttp.ClientConnectorError, aiohttp.ConnectionTimeoutError)
         )
+    ):
+        message += _UNKNOWN_OUTCOME_NOTE
     return message
 
 
-def _origin(url: URL) -> tuple[str, str | None, int | None]:
-    """Returns (scheme, host, port) with the default port filled in, so
-    https://host:443 and https://host count as the same origin."""
-    return (url.scheme.lower(), (url.host or "").lower() or None, url.port)
+def _origin(url: URL) -> tuple[str, str, int] | None:
+    """Returns (scheme, raw_host, port) for an HTTP(S) URL with a host and port.
+
+    Uses the effective port so https://host:443 and https://host count as the
+    same origin, and returns None for non-HTTP(S) schemes or missing host/port.
+    """
+    scheme = url.scheme.lower()
+    if (
+        scheme not in _ALLOWED_REDIRECT_SCHEMES
+        or not url.raw_host
+        # yarl 1.17 falls back to the scheme default port when explicit port is 0.
+        or url.explicit_port == 0
+        or not url.port
+    ):
+        return None
+    return (scheme, url.raw_host.lower(), url.port)
 
 
-def _origin_text(url: URL) -> str:
+def _origin_text(origin: tuple[str, str, int]) -> str:
     """Scheme, host and port only: no user info, path or query string."""
-    scheme, host, port = _origin(url)
-    if host and ":" in host:
+    scheme, host, port = origin
+    if ":" in host:
         host = f"[{host}]"
     return f"{scheme}://{host}:{port}"
+
+
+def _resolve_redirect_target(
+    response: aiohttp.ClientResponse,
+    initial_origin: tuple[str, str, int],
+    method: str,
+    path: str,
+    outcome_note: str,
+) -> URL:
+    """Validates and resolves a redirect Location to the initial origin."""
+    locations = response.headers.getall("Location", ())
+    if len(locations) > 1:
+        raise SoarApiError(
+            f"SOAR API {method} {path} returned multiple Location headers{outcome_note}"
+        )
+    location = locations[0].strip() if locations else ""
+    if not location:
+        raise SoarApiError(
+            f"SOAR API {method} {path} returned a redirect"
+            f" without Location{outcome_note}"
+        )
+    invalid_location = (
+        f"SOAR API {method} {path} returned a redirect"
+        f" with an invalid Location{outcome_note}"
+    )
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in location):
+        raise SoarApiError(invalid_location)
+    try:
+        parsed = URL(location)
+        if parsed.scheme and (
+            parsed.scheme.lower() not in _ALLOWED_REDIRECT_SCHEMES
+            or not parsed.raw_host
+        ):
+            raise ValueError("unsupported redirect target")
+        target = parsed if parsed.scheme else response.url.join(parsed)
+        target_origin = _origin(target)
+    except ValueError as e:
+        raise SoarApiError(invalid_location) from e
+    if target_origin is None:
+        raise SoarApiError(invalid_location)
+    if target_origin != initial_origin:
+        raise SoarApiError(
+            f"SOAR API {method} {path} refused a"
+            " cross-origin redirect to"
+            f" {_origin_text(target_origin)}; if SOAR has moved"
+            f" there, update SOAR_URL to that address{outcome_note}"
+        )
+    if (
+        parsed.raw_user is not None
+        or parsed.raw_password is not None
+        or target.raw_user is not None
+        or target.raw_password is not None
+    ):
+        raise SoarApiError(invalid_location)
+    return target
 
 
 class HttpClient:
@@ -224,68 +306,81 @@ class HttpClient:
             )
         headers = await self._get_headers()
         session = self._get_session()
-        url = self.base_url + endpoint
+        url: str | URL = self.base_url + endpoint
         request_method = method
         request_kwargs = kwargs.copy()
         redirects = 0
+        initial_origin: tuple[str, str, int] | None = None
+        outcome_note = _UNKNOWN_OUTCOME_NOTE if method != "GET" else ""
+        timeout = getattr(session, "timeout", None)
+        total_timeout = (
+            timeout.total
+            if isinstance(timeout, aiohttp.ClientTimeout)
+            and timeout.total is not None
+            and timeout.total > 0
+            else None
+        )
         try:
-            while True:
-                send = getattr(session, request_method.lower())
-                async with send(
-                    url, headers=headers, allow_redirects=not bool(headers),
-                    **request_kwargs
-                ) as response:
-                    if headers and response.status in (301, 302, 303, 307, 308):
-                        location = response.headers.get("Location")
-                        if not location:
-                            raise SoarApiError(
-                                f"SOAR API {method} {path} returned a redirect"
-                                " without Location"
+            async with asyncio.timeout(total_timeout):
+                while True:
+                    send = getattr(session, request_method.lower())
+                    async with send(
+                        url,
+                        headers=headers,
+                        allow_redirects=False,
+                        **request_kwargs,
+                    ) as response:
+                        if response.status in _REDIRECT_STATUSES:
+                            if initial_origin is None:
+                                initial_origin = _origin(response.url)
+                                if initial_origin is None:
+                                    raise SoarApiError(
+                                        f"SOAR API {method} {path} returned a redirect"
+                                        f" with an invalid Location{outcome_note}"
+                                    )
+                            target = _resolve_redirect_target(
+                                response,
+                                initial_origin,
+                                method,
+                                path,
+                                outcome_note,
                             )
+                            redirects += 1
+                            if redirects >= _MAX_REDIRECTS:
+                                raise SoarApiError(
+                                    f"SOAR API {method} {path} failed:"
+                                    f" TooManyRedirects{outcome_note}"
+                                )
+                            url = target
+                            request_kwargs.pop("params", None)
+                            if response.status == 303 or (
+                                response.status in (301, 302)
+                                and request_method == "POST"
+                            ):
+                                request_method = "GET"
+                                request_kwargs.pop("json", None)
+                            continue
                         try:
-                            target = response.url.join(URL(location))
-                        except ValueError as e:
+                            response.raise_for_status()
+                        except aiohttp.ClientResponseError as e:
+                            status = f"HTTP {e.status} {e.message}".rstrip()
                             raise SoarApiError(
-                                f"SOAR API {method} {path} returned a redirect"
-                                " with an invalid Location"
+                                f"SOAR API {method} {path} returned {status}"
+                                + await _error_detail(response)
                             ) from e
-                        if _origin(target) != _origin(response.url):
-                            raise SoarApiError(
-                                f"SOAR API {method} {path} refused a"
-                                " cross-origin redirect to"
-                                f" {_origin_text(target)}; if SOAR has moved"
-                                " there, update SOAR_URL to that address"
-                            )
-                        if redirects >= 10:
-                            raise SoarApiError(
-                                f"SOAR API {method} {path} failed: TooManyRedirects"
-                            )
-                        redirects += 1
-                        url = str(target)
-                        request_kwargs.pop("params", None)
-                        if response.status == 303 or (
-                            response.status in (301, 302) and request_method == "POST"
-                        ):
-                            request_method = "GET"
-                            request_kwargs.pop("json", None)
-                        continue
-                    try:
-                        response.raise_for_status()
-                    except aiohttp.ClientResponseError as e:
-                        status = f"HTTP {e.status} {e.message}".rstrip()
-                        raise SoarApiError(
-                            f"SOAR API {method} {path} returned {status}"
-                            + await _error_detail(response)
-                        ) from e
-                    data = await response.content.read()
-                    charset = response.charset or "utf-8"
-                    break
+                        data = await response.content.read()
+                        charset = response.charset or "utf-8"
+                        break
         except (ssl.SSLError, aiohttp.ClientSSLError):
             # Don't mask certificate configuration problems as a plain
             # "no data" result; callers need to see and report on these.
             raise
         except (aiohttp.ClientError, TimeoutError) as e:
-            raise SoarApiError(_transport_error_message(method, path, e)) from e
+            raise SoarApiError(
+                _transport_error_message(
+                    method, path, e, sent_prior_request=redirects > 0
+                )
+            ) from e
         if not data.strip():
             return None
         try:
