@@ -23,7 +23,7 @@ This is an MCP (Model Context Protocol) server for interacting with Google Cloud
         - `order_by` (optional): Ordering of results. Defaults to `event_time desc`.
 
 - **`group_findings(project_id=None, organization_id=None, folder_id=None, *, group_by, ...)`**
-    - **Description**: Groups and counts Security Command Center findings by one or more fields (such as `category`, `severity`, `finding_class`, or `resource.type`) for a project, folder, or organization. Returns the top groups sorted by count.
+    - **Description**: Groups and counts Security Command Center findings by one or more fields (such as `category`, `severity`, `finding_class`, or `resource.type`) for a project, folder, or organization. Scans up to 10,000 groups before returning the top groups sorted by count; when `more_groups_may_exist` is `True`, `total_findings` reflects the scanned groups.
     - **Parameters**:
         - `project_id` (optional): Google Cloud project ID (e.g., `'my-gcp-project'`). Provide one of `project_id`, `folder_id`, or `organization_id`.
         - `organization_id` (optional): Google Cloud organization ID (e.g., `'123456789'`).
@@ -39,7 +39,7 @@ This is an MCP (Model Context Protocol) server for interacting with Google Cloud
         - `custom_filter` (optional): Raw SCC filter string appended with `AND`.
         - `max_groups` (optional): Maximum number of groups to return. Defaults to `50` (maximum `1000`).
         - `location` (optional): Google Cloud location for SCC v2. Defaults to `global`.
-    - **Output**: Returns `groups` (sorted descending by `count`), `count`, `total_groups`, `total_findings`, `filter_applied`, and `more_groups_may_exist`.
+    - **Output**: Returns `groups` (sorted descending by `count`), `count`, `groups_scanned`, `total_groups`, `total_findings`, `filter_applied`, and `more_groups_may_exist`.
 
 - **`get_finding_details(project_id, finding_id, location="global", include_resource_details=True)`**
     - **Description**: Gets the full details of a specific finding by its ID, including description, remediation steps, severity, attack exposure, compliance information, MITRE ATT&CK data, vulnerability details, and optionally the affected resource details from Cloud Asset Inventory (CAI). Works for any finding class.

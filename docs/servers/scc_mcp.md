@@ -70,7 +70,7 @@ This server relies primarily on Google Cloud Authentication, which is typically 
         - Links to relevant documentation
 
 - **`group_findings(project_id=None, organization_id=None, folder_id=None, *, group_by, ...)`**
-    - **Description:** Groups and counts Security Command Center findings by one or more fields (such as `category`, `severity`, `finding_class`, or `resource.type`) for a project, folder, or organization. Returns the top groups sorted by count.
+    - **Description:** Groups and counts Security Command Center findings by one or more fields (such as `category`, `severity`, `finding_class`, or `resource.type`) for a project, folder, or organization. Scans up to 10,000 groups before returning the top groups sorted by count; when `more_groups_may_exist` is `True`, `total_findings` reflects the scanned groups.
     - **Parameters:**
         - `project_id` (optional): Google Cloud project ID (e.g., `'my-gcp-project'`). Provide one of `project_id`, `folder_id`, or `organization_id`.
         - `organization_id` (optional): Google Cloud organization ID (e.g., `'123456789'`).
@@ -91,8 +91,9 @@ This server relies primarily on Google Cloud Authentication, which is typically 
         - `group_by`: Grouping expression used
         - `groups`: Top groups (`{"properties": {...}, "count": <int>}`), sorted by count descending
         - `count`: Number of groups returned
-        - `total_groups`: Total matching groups reported by SCC
-        - `total_findings`: Total findings across the fetched groups
+        - `groups_scanned`: Number of groups scanned (up to 10,000)
+        - `total_groups`: Total matching groups reported by SCC (or `groups_scanned` if unset)
+        - `total_findings`: Total findings across the scanned groups
         - `filter_applied`: Effective SCC filter applied
         - `more_groups_may_exist`: Whether more groups exist beyond the returned results
 

@@ -899,7 +899,9 @@ async def group_findings(
 
     Description: Groups and counts Security Command Center findings by one or more fields
                  (such as category, severity, finding_class, or resource.type) for a project,
-                 folder, or organization. Returns the top groups sorted by count.
+                 folder, or organization. Scans up to 10,000 groups before returning the top
+                 groups sorted by count; when more groups exist, more_groups_may_exist is True
+                 and total_findings is a lower bound covering the scanned groups.
     Parameters:
     project_id (optional): The Google Cloud project ID (e.g., 'my-gcp-project'). Provide exactly one of project_id, folder_id, or organization_id.
     organization_id (optional): The Google Cloud organization ID (e.g., '123456789'). Provide exactly one of project_id, folder_id, or organization_id.
@@ -922,9 +924,9 @@ async def group_findings(
     if not scc_client:
         return {"error": "Security Center Client not initialized."}
 
-    project_id = project_id.strip() or None if project_id is not None else None
-    folder_id = folder_id.strip() or None if folder_id is not None else None
-    organization_id = organization_id.strip() or None if organization_id is not None else None
+    project_id = (project_id or "").strip() or None
+    folder_id = (folder_id or "").strip() or None
+    organization_id = (organization_id or "").strip() or None
     location = location.strip()
     if not location:
         return {"error": "location must be non-empty."}
@@ -948,19 +950,16 @@ async def group_findings(
     else:
         target_label = f"project '{project_id}'"
 
-    try:
-        parent = _build_parent(
-            project_id=project_id,
-            organization_id=organization_id,
-            location=location,
-            folder_id=folder_id,
-        )
-    except ValueError as e:
-        return {"error": str(e)}
+    parent = _build_parent(
+        project_id=project_id,
+        organization_id=organization_id,
+        location=location,
+        folder_id=folder_id,
+    )
 
     filter_parts = []
     if state and state.strip():
-        filter_parts.append(f'state="{state.strip()}"')
+        filter_parts.append(f'state="{state.strip().upper()}"')
     if finding_class:
         clause = _build_or_filter("findingClass", finding_class)
         if clause:
@@ -984,6 +983,7 @@ async def group_findings(
     logger.info(f"Grouping findings for {target_label} by '{group_by_clean}', filter: {filter_str}")
 
     try:
+        fetch_limit = 10_000
         request = securitycenter_v2.GroupFindingsRequest(
             parent=parent,
             group_by=group_by_clean,
@@ -992,32 +992,47 @@ async def group_findings(
         )
         response = scc_client.group_findings(request=request)
         pages = getattr(response, "pages", None)
-        page = next(iter(pages), None) if pages is not None else response
+        page_iter = iter(pages) if pages is not None else iter([response])
 
         all_groups = []
-        for item in getattr(page, "group_by_results", None) or []:
+        total_findings = 0
+        max_reported_total = 0
+        has_more_pages = False
+        for page in page_iter:
+            raw_total_size = getattr(page, "total_size", 0) or 0
+            max_reported_total = max(max_reported_total, int(raw_total_size))
+            has_more_pages = bool(getattr(page, "next_page_token", None))
+
+            for item in getattr(page, "group_by_results", None) or []:
+                if len(all_groups) >= fetch_limit:
+                    break
+                count = int(item.count)
+                total_findings += count
+                all_groups.append((count, item))
+
+            if len(all_groups) >= fetch_limit:
+                break
+
+        all_groups.sort(key=lambda pair: pair[0], reverse=True)
+        groups = []
+        for count, item in all_groups[:effective_max_groups]:
             item_dict = proto_message_to_dict(item)
             if "error" in item_dict:
                 return {"error": item_dict["error"], "details": item_dict.get("details")}
-            count = int(item.count)
-            all_groups.append({
+            groups.append({
                 "properties": item_dict.get("properties", {}),
                 "count": count,
             })
 
-        all_groups.sort(key=lambda g: g["count"], reverse=True)
-        groups = all_groups[:effective_max_groups]
-        has_more_pages = bool(getattr(page, "next_page_token", None))
-        more_groups_may_exist = has_more_pages or len(all_groups) > len(groups)
-        raw_total_size = getattr(page, "total_size", None)
-        total_groups = int(raw_total_size) if raw_total_size is not None else len(all_groups)
-        total_findings = sum(g["count"] for g in all_groups)
+        total_groups = max(max_reported_total, len(all_groups))
+        more_groups_may_exist = has_more_pages or total_groups > len(groups)
 
         return {
             "parent": parent,
             "group_by": group_by_clean,
             "groups": groups,
             "count": len(groups),
+            "groups_scanned": len(all_groups),
             "total_groups": total_groups,
             "total_findings": total_findings,
             "filter_applied": filter_str if filter_str else "No filter (all findings)",

@@ -58,11 +58,18 @@ def _pager(results, next_page_token: str = "", total_size: int | None = None):
 
 
 async def _group(
-    results, *, next_page_token: str = "", total_size: int | None = None, **arguments
+    results=(),
+    *,
+    next_page_token: str = "",
+    total_size: int | None = None,
+    pages=None,
+    **arguments,
 ):
     scc_client = MagicMock()
-    scc_client.group_findings.return_value = _pager(
-        results, next_page_token=next_page_token, total_size=total_size
+    scc_client.group_findings.return_value = (
+        SimpleNamespace(pages=pages)
+        if pages is not None
+        else _pager(results, next_page_token=next_page_token, total_size=total_size)
     )
 
     with patch.object(scc_mcp, "scc_client", scc_client):
@@ -170,3 +177,81 @@ async def test_invalid_scope_returns_error_without_calling_scc() -> None:
     assert missing_req is None
     assert "error" in ambiguous_payload
     assert ambiguous_req is None
+
+
+@pytest.mark.asyncio
+async def test_multi_page_scan_finds_top_groups_across_pages() -> None:
+    """Scanning across pages finds large groups on later pages before sorting."""
+    page_1 = SimpleNamespace(
+        group_by_results=[_group_result(f"CAT_{i}", 1) for i in range(1000)],
+        next_page_token="p2",
+        total_size=1001,
+    )
+    page_2 = SimpleNamespace(
+        group_by_results=[_group_result("BIG_CAT", 500)],
+        next_page_token="",
+        total_size=1001,
+    )
+
+    payload, _ = await _group(
+        pages=[page_1, page_2],
+        organization_id="123456",
+        group_by="resource_name",
+        max_groups=3,
+    )
+
+    assert [g["count"] for g in payload["groups"]] == [500, 1, 1]
+    assert payload["count"] == 3
+    assert payload["groups_scanned"] == 1001
+    assert payload["total_groups"] == 1001
+    assert payload["total_findings"] == 1500
+    assert payload["more_groups_may_exist"] is True
+
+
+@pytest.mark.asyncio
+async def test_unset_proto_total_size_falls_back_to_scanned_count() -> None:
+    """Proto3 default total_size (0) falls back to the number of scanned groups."""
+    response_pb = securitycenter_v2.GroupFindingsResponse(
+        group_by_results=[
+            _group_result("PUBLIC_BUCKET_ACL", 12),
+            _group_result("OPEN_FIREWALL", 5),
+        ]
+    )
+    assert response_pb.total_size == 0
+
+    payload, _ = await _group(
+        pages=[response_pb], project_id="my-proj", group_by="category"
+    )
+
+    assert payload["groups_scanned"] == 2
+    assert payload["total_groups"] == 2
+    assert payload["total_findings"] == 17
+
+
+@pytest.mark.asyncio
+async def test_fetch_limit_caps_scan_and_reports_more_may_exist() -> None:
+    """Scanning stops at the 10,000-group fetch_limit without pulling an 11th page."""
+    pages_yielded = 0
+
+    def _page_gen():
+        nonlocal pages_yielded
+        for page_idx in range(12):
+            pages_yielded += 1
+            if pages_yielded > 10:
+                raise AssertionError("Fetched past fetch_limit")
+            yield SimpleNamespace(
+                group_by_results=[
+                    _group_result(f"CAT_{page_idx}_{i}", 1) for i in range(1000)
+                ],
+                next_page_token=f"tok-{page_idx + 1}",
+                total_size=12_000,
+            )
+
+    payload, _ = await _group(
+        pages=_page_gen(), organization_id="123456", group_by="resource_name"
+    )
+
+    assert pages_yielded == 10
+    assert payload["groups_scanned"] == 10_000
+    assert payload["total_groups"] == 12_000
+    assert payload["more_groups_may_exist"] is True
