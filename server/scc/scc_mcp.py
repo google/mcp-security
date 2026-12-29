@@ -140,8 +140,10 @@ async def search_findings(
         Use this for advanced filtering not covered by other parameters.
     max_findings (optional): Maximum number of findings to return. Defaults to 50.
     location (optional): The Google Cloud location for SCC v2 (e.g., 'global', 'us-central1'). Defaults to 'global'.
-    order_by (optional): Ordering of results. Defaults to 'event_time desc'. Other options include
-        'severity desc', 'create_time desc'.
+    order_by (optional): Ordering of results. Defaults to 'event_time desc'. Comma-separated fields,
+        each optionally followed by 'desc'. Supported fields: name, parent, state, category,
+        resource_name, event_time, security_marks.marks (e.g., 'category,event_time desc').
+        Severity and create_time are not sortable; filter by severity instead.
     """
     if not scc_client:
         return {"error": "Security Center Client not initialized."}
