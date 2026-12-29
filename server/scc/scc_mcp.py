@@ -432,32 +432,19 @@ async def search_findings_by_compliance(
                 description = finding_dict.get("description", "")
                 category = finding_dict.get("category", "")
 
-                # Check compliance_standard filter
-                if compliance_standard:
-                    standard_lower = compliance_standard.lower()
-                    has_standard = any(
-                        standard_lower in c.get("standard", "").lower()
+                # Check the compliance filters against one entry at a time, so
+                # standard, version and control ID must all match the same
+                # entry (e.g. CIS 1.3.0 control 1.5, not CIS 1.0 plus PCI 1.5).
+                if compliance_standard or compliance_version or compliance_id:
+                    standard_lower = (compliance_standard or "").lower()
+                    if not any(
+                        (not compliance_standard
+                         or standard_lower in c.get("standard", "").lower())
+                        and (not compliance_version
+                             or c.get("version") == compliance_version)
+                        and (not compliance_id or compliance_id in c.get("ids", []))
                         for c in compliances
-                    )
-                    if not has_standard:
-                        continue
-
-                # Check compliance_version filter
-                if compliance_version:
-                    has_version = any(
-                        c.get("version") == compliance_version
-                        for c in compliances
-                    )
-                    if not has_version:
-                        continue
-
-                # Check compliance_id filter
-                if compliance_id:
-                    has_id = any(
-                        compliance_id in c.get("ids", [])
-                        for c in compliances
-                    )
-                    if not has_id:
+                    ):
                         continue
 
                 # Check search_text filter (matches description, category, or compliance standard names)
