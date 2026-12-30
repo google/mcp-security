@@ -183,3 +183,72 @@ async def test_collection_without_rules_is_still_empty(make_httpserver_ipv4):
   result = await _call({"collection_id": "cr-empty", "rule_types": ["curated_yara_rule"]})
 
   assert result == []
+
+
+def _yara_aggregations(*ruleset_ids: str) -> dict:
+  return {
+      "data": {
+          "id": "x",
+          "attributes": {
+              "aggregations": {
+                  "files": {
+                      "crowdsourced_yara_results": [
+                          {"id": rid, "count": 5, "value": {"ruleset_id": rid}} for rid in ruleset_ids
+                      ]
+                  }
+              }
+          },
+      }
+  }
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_failed_yara_lookup_is_reported_next_to_rules_that_loaded(make_httpserver_ipv4):
+  _expect(make_httpserver_ipv4, "/api/v3/collections/cr-yara", _yara_aggregations("ry-ok", "ry-bad"), query_string="attributes=aggregations")
+  _expect(
+      make_httpserver_ipv4,
+      "/api/v3/yara_rulesets/ry-ok",
+      {"data": {"id": "ry-ok", "attributes": {"name": "Good rules", "source": "https://yara.example.com", "rules": "rule good { condition: true }"}}},
+  )
+  _expect(make_httpserver_ipv4, "/api/v3/yara_rulesets/ry-bad", _forbidden(), status=403)
+
+  result = await _call({"collection_id": "cr-yara", "rule_types": ["crowdsourced_yara"]})
+
+  assert result == [
+      {
+          "rule_id": "ry-ok",
+          "rule_name": "Good rules",
+          "rule_source": "https://yara.example.com",
+          "rule_content": "rule good { condition: true }",
+          "count": 5,
+          "rule_type": "crowdsourced_yara",
+      },
+      {
+          "rule_type": "crowdsourced_yara",
+          "error": "YARA ruleset ry-bad: API Error: You are not allowed to perform the requested operation",
+      },
+  ]
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_failed_sigma_lookup_alone_returns_the_error(make_httpserver_ipv4):
+  aggregations = {
+      "data": {
+          "id": "x",
+          "attributes": {
+              "aggregations": {
+                  "files": {
+                      "crowdsourced_sigma_results": [
+                          {"id": "sg-missing", "count": 2, "value": {"id": "sg-missing", "title": "Gone"}}
+                      ]
+                  }
+              }
+          },
+      }
+  }
+  _expect(make_httpserver_ipv4, "/api/v3/collections/cr-sigma", aggregations, query_string="attributes=aggregations")
+  _expect(make_httpserver_ipv4, "/api/v3/sigma_rules/sg-missing", _not_found('Sigma rule "sg-missing"'), status=404)
+
+  result = await _call({"collection_id": "cr-sigma", "rule_types": ["crowdsourced_sigma"]})
+
+  assert result == {"error": 'Sigma rule sg-missing: API Error: Sigma rule "sg-missing" not found'}

@@ -691,6 +691,8 @@ async def _get_yara_rule_details(ctx: Context, rule: dict, rule_type: str) -> di
     async with vt_client(ctx) as client:
       ruleset_resp = await client.get_async(f"/yara_rulesets/{ruleset_id}")
       ruleset_data = await ruleset_resp.json_async()
+      if not isinstance(ruleset_data, dict) or "error" in ruleset_data:
+        return {"error": f"YARA ruleset {ruleset_id}: {_api_error(ruleset_data)['error']}"}
       ruleset_data = ruleset_data.get("data", {})
       ruleset_attributes = ruleset_data.get("attributes", {})
       if ruleset_data and ruleset_attributes:
@@ -718,6 +720,8 @@ async def _get_sigma_rule_details(ctx: Context, rule: dict, rule_type: str) -> d
     async with vt_client(ctx) as client:
       ruleset_resp = await client.get_async(f"/sigma_rules/{ruleset_id}")
       ruleset_data = await ruleset_resp.json_async()
+      if not isinstance(ruleset_data, dict) or "error" in ruleset_data:
+        return {"error": f"Sigma rule {ruleset_id}: {_api_error(ruleset_data)['error']}"}
       ruleset_data = ruleset_data.get("data", {})
       ruleset_attributes = ruleset_data.get("attributes", {})
       if ruleset_data and ruleset_attributes:
@@ -798,10 +802,14 @@ async def get_collection_rules(collection_id: str, ctx: Context, top_n: int = 4,
                 rule_details = await _get_yara_rule_details(ctx, rule, rule_type)
                 if "error" not in rule_details:
                   crowsourced_rules.append(rule_details)
+                else:
+                  rule_errors.append({"rule_type": rule_type, **rule_details})
               elif key == "crowdsourced_sigma_results":
                 rule_details = await _get_sigma_rule_details(ctx, rule, rule_type)
                 if "error" not in rule_details:
                   crowsourced_rules.append(rule_details)
+                else:
+                  rule_errors.append({"rule_type": rule_type, **rule_details})
               else: # IDS rules
                 rule_value = rule.get("value", {})
                 crowsourced_rules.append({
