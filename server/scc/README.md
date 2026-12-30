@@ -23,7 +23,7 @@ This is an MCP (Model Context Protocol) server for interacting with Google Cloud
         - `order_by` (optional): Ordering of results. Defaults to `event_time desc`.
 
 - **`group_findings(project_id=None, organization_id=None, folder_id=None, *, group_by, ...)`**
-    - **Description**: Groups and counts Security Command Center findings by one or more fields (such as `category`, `severity`, `finding_class`, or `resource.type`) for a project, folder, or organization. Scans up to 10,000 groups before returning the top groups sorted by count; when `more_groups_may_exist` is `True`, `total_findings` reflects the scanned groups.
+    - **Description**: Groups and counts Security Command Center findings by one or more fields (such as `category`, `severity`, `finding_class`, or `resource.type`) for a project, folder, or organization. Scans up to 10,000 groups before returning the top groups sorted by count; `more_groups_may_exist` is `True` when additional groups exist beyond the returned slice, and `total_findings` is a lower bound when `groups_scanned < total_groups` (or the 10,000-group scan cap is reached).
     - **Parameters**:
         - `project_id` (optional): Google Cloud project ID (e.g., `'my-gcp-project'`). Provide one of `project_id`, `folder_id`, or `organization_id`.
         - `organization_id` (optional): Google Cloud organization ID (e.g., `'123456789'`).

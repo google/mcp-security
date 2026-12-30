@@ -900,8 +900,9 @@ async def group_findings(
     Description: Groups and counts Security Command Center findings by one or more fields
                  (such as category, severity, finding_class, or resource.type) for a project,
                  folder, or organization. Scans up to 10,000 groups before returning the top
-                 groups sorted by count; when more groups exist, more_groups_may_exist is True
-                 and total_findings is a lower bound covering the scanned groups.
+                 groups sorted by count; more_groups_may_exist is True when additional groups
+                 exist beyond the returned slice, and total_findings is a lower bound when
+                 groups_scanned < total_groups (or the 10,000-group scan cap is reached).
     Parameters:
     project_id (optional): The Google Cloud project ID (e.g., 'my-gcp-project'). Provide exactly one of project_id, folder_id, or organization_id.
     organization_id (optional): The Google Cloud organization ID (e.g., '123456789'). Provide exactly one of project_id, folder_id, or organization_id.
