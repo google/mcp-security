@@ -691,6 +691,8 @@ async def _get_yara_rule_details(ctx: Context, rule: dict, rule_type: str) -> di
     async with vt_client(ctx) as client:
       ruleset_resp = await client.get_async(f"/yara_rulesets/{ruleset_id}")
       ruleset_data = await ruleset_resp.json_async()
+      if not isinstance(ruleset_data, dict) or "error" in ruleset_data:
+        return {"error": f"YARA ruleset {ruleset_id}: {_api_error(ruleset_data)['error']}"}
       ruleset_data = ruleset_data.get("data", {})
       ruleset_attributes = ruleset_data.get("attributes", {})
       if ruleset_data and ruleset_attributes:
@@ -718,6 +720,8 @@ async def _get_sigma_rule_details(ctx: Context, rule: dict, rule_type: str) -> d
     async with vt_client(ctx) as client:
       ruleset_resp = await client.get_async(f"/sigma_rules/{ruleset_id}")
       ruleset_data = await ruleset_resp.json_async()
+      if not isinstance(ruleset_data, dict) or "error" in ruleset_data:
+        return {"error": f"Sigma rule {ruleset_id}: {_api_error(ruleset_data)['error']}"}
       ruleset_data = ruleset_data.get("data", {})
       ruleset_attributes = ruleset_data.get("attributes", {})
       if ruleset_data and ruleset_attributes:
@@ -759,6 +763,8 @@ async def get_collection_rules(collection_id: str, ctx: Context, top_n: int = 4,
     A list of dictionaries, where each dictionary contains a rule and its metadata, or an error dictionary.
   """
   crowsourced_rules = []
+  # API errors for the collection or one rule source; see the end of this tool.
+  rule_errors = []
   if rule_types is None:
     rule_types = ["crowdsourced_ids", "crowdsourced_sigma", "crowdsourced_yara", "curated_yara_rule"]
 
@@ -773,6 +779,10 @@ async def get_collection_rules(collection_id: str, ctx: Context, top_n: int = 4,
         async with vt_client(ctx) as client:
           data = await client.get_async(f"/collections/{collection_id}?attributes=aggregations")
           data = await data.json_async()
+        if not isinstance(data, dict) or "error" in data:
+          # An unknown collection or a failed request must not read as "no rules".
+          rule_errors.append(_api_error(data))
+          data = {}
 
         files_aggregations = data.get("data", {}).get("attributes", {}).get("aggregations", {}).get("files", {})
 
@@ -792,10 +802,14 @@ async def get_collection_rules(collection_id: str, ctx: Context, top_n: int = 4,
                 rule_details = await _get_yara_rule_details(ctx, rule, rule_type)
                 if "error" not in rule_details:
                   crowsourced_rules.append(rule_details)
+                else:
+                  rule_errors.append({"rule_type": rule_type, **rule_details})
               elif key == "crowdsourced_sigma_results":
                 rule_details = await _get_sigma_rule_details(ctx, rule, rule_type)
                 if "error" not in rule_details:
                   crowsourced_rules.append(rule_details)
+                else:
+                  rule_errors.append({"rule_type": rule_type, **rule_details})
               else: # IDS rules
                 rule_value = rule.get("value", {})
                 crowsourced_rules.append({
@@ -818,7 +832,13 @@ async def get_collection_rules(collection_id: str, ctx: Context, top_n: int = 4,
         # 1. Get related hunting ruleset IDs from the collection
         related_rulesets_resp = await client.get_async(f"/collections/{collection_id}/hunting_rulesets")
         related_rulesets_data = await related_rulesets_resp.json_async()
-        related_rulesets = related_rulesets_data.get("data", [])
+      if not isinstance(related_rulesets_data, dict) or "error" in related_rulesets_data:
+        rule_errors.append(
+            {"rule_type": "curated_yara_rule", **_api_error(related_rulesets_data)})
+        related_rulesets_data = {}
+      related_rulesets = related_rulesets_data.get("data", [])
+      if not isinstance(related_rulesets, list):
+        related_rulesets = []
 
       # Iterate through each related ruleset
       for ruleset in related_rulesets:
@@ -839,21 +859,20 @@ async def get_collection_rules(collection_id: str, ctx: Context, top_n: int = 4,
         rule_names = attributes.get("rule_names", [])
         n_rules = attributes.get("number_of_rules", 0)
 
-        # Append each rule to the curated_rules list
-        if n_rules == 1:
-          curated_rules.append({
-              "rule_type": "curated_yara_rule",
-              "rule_name": rule_names[0],
-              "rule_content": rules,
-          })
-        else:
-          for i in range(n_rules):
-            curated_rules.append({
-                "rule_type": "curated_yara_rule",
-                "rule_name": rule_names[i],
-                "rule_content": rules[i],
-            })
+        if not n_rules or not rules:
+          continue
+        # `rules` is the ruleset's whole YARA source as one string, so it is
+        # returned once per ruleset; indexing it per rule gave one character.
+        curated_rules.append({
+            "rule_type": "curated_yara_rule",
+            "rule_name": ", ".join(rule_names) if isinstance(rule_names, list) else "",
+            "rule_content": rules,
+        })
     except Exception as e:
       logging.exception("Error fetching curated rules: %s", e)
   all_rules = curated_rules + crowsourced_rules
-  return utils.sanitize_response(all_rules)
+  if rule_errors and not all_rules:
+    # Nothing loaded: report the error instead of an empty list.
+    return {"error": rule_errors[0]["error"]}
+  # Keep the rules that loaded and say which source failed.
+  return utils.sanitize_response(all_rules + rule_errors)

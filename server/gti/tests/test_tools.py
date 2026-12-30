@@ -1520,7 +1520,9 @@ async def test_get_collection_rules_partial_error():
     
     with patch("gti_mcp.tools.collections.vt_client", return_value=mock_vt_client):
         result = await collections.get_collection_rules(collection_id="test_id", ctx=mock_ctx)
-    assert result == []
+    # The only rule failed to load, so the tool reports why instead of an empty
+    # list that would read as "this collection has no rules".
+    assert result == {"error": "Error fetching YARA ruleset yara1: Yara lookup failed"}
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_none_default_params_accept_null():
