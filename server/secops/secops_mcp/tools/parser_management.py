@@ -682,10 +682,10 @@ async def run_parser_against_sample_logs(
                 else:
                     response += "  No parsed events generated\n"
 
-                # Check for errors
-                if "errors" in parser_result and parser_result["errors"]:
-                    errors = parser_result["errors"]
-                    response += f"  Parsing errors: {errors}\n"
+                # Check for an error
+                if "error" in parser_result and parser_result["error"]:
+                    error = parser_result["error"]
+                    response += f"  Parsing error: {error}\n"
 
                 response += "\n"
         else:
